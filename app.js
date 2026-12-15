@@ -1,4 +1,4 @@
-/* KomboLock (eski adıyla Kod Günü) — web sürümü v1.2. Tek sayfa, çerçevesiz JS. Tüm metinler Türkçe.
+/* KomboLock (eski adıyla Kod Günü) — web sürümü v2.0. Tek sayfa, çerçevesiz JS. Tüm metinler Türkçe.
  * Kayıt anahtarı ('kodgunu.v1') eski oyuncuların kaydı kaybolmasın diye bilerek değiştirilmedi. */
 (function () {
   'use strict';
@@ -11,16 +11,18 @@
   var DAYS = Math.min(P.klasik.codes.length, P.tersine.puzzles.length, P.days || 1e9); // yayınlanmış gün sayısı (arşiv)
   var AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   var GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
-  var SYM_NAMES = ['daire', 'kare', 'üçgen', 'baklava', 'yıldız', 'altıgen', 'kalp', 'artı'];
+  var SYM_NAMES = ['daire', 'kare', 'üçgen', 'baklava', 'yıldız', 'altıgen', 'kalp', 'artı', 'beşgen', 'hilal'];
   var SYM_PATHS = [
     '<circle cx="12" cy="12" r="8.6"/>',
     '<rect x="4.6" y="4.6" width="14.8" height="14.8" rx="2.4"/>',
     '<path d="M12 3.6 21.6 20H2.4Z"/>',
     '<path d="M12 2.8 21.2 12 12 21.2 2.8 12Z"/>',
-    '<path d="M12 2.2 14.9 8.3l6.6.8-4.9 4.5 1.3 6.5L12 16.9l-5.9 3.2 1.3-6.5-4.9-4.5 6.6-.8Z"/>',
+    '<path d="M12 2.4 14.16 9.03 21.13 9.03 15.49 13.13 17.64 19.77 12 15.67 6.36 19.77 8.51 13.13 2.87 9.03 9.84 9.03Z"/>',
     '<path d="M12 2.2 20.8 7.3v9.4L12 21.8 3.2 16.7V7.3Z"/>',
     '<path d="M12 20.6s-7.9-4.7-9.1-9.6C2 7.6 4.2 4.4 7.5 4.4c1.9 0 3.5 1 4.5 2.6 1-1.6 2.6-2.6 4.5-2.6 3.3 0 5.5 3.2 4.6 6.6-1.2 4.9-9.1 9.6-9.1 9.6Z"/>',
-    '<path d="M9.2 3.2h5.6v6h6v5.6h-6v6H9.2v-6h-6V9.2h6Z"/>'
+    '<path d="M9.2 3.2h5.6v6h6v5.6h-6v6H9.2v-6h-6V9.2h6Z"/>',
+    '<path d="M12 2.2 21.6 9.2 17.9 20.6H6.1L2.4 9.2Z"/>',
+    '<path d="M20.58 7.03A9.3 9.3 0 1 0 20.58 16.97A7.44 7.44 0 1 1 20.58 7.03Z"/>'
   ];
   var MARK_NAMES = ['yok', 'yanlış yer', 'doğru yer'];
   var REVEAL_STEP = 100;   // ms: her taş arası gecikme (4 taş ≈ 0,3 sn + 0,3 sn oturma)
@@ -30,7 +32,7 @@
   function $(s, r) { return (r || document).querySelector(s); }
   /* Parlak "jeton" görünümü (Kasa B ikonuyla uyumlu): alt gölge + dikey degrade + üst parlama + ince kenar. Hepsi SVG (resim yok);
    * degradeler sayfada bir kez tanımlanır (#kg0..7, #kgl, #kgr). Renk ve şekiller aynı, yalnızca hacim eklenir. */
-  var TOKEN_COLORS = ['#FF6B7A', '#4BA3FF', '#FFC44D', '#B794F6', '#3DDC97', '#FF8B3D', '#FF7AC8', '#5ED3F3'];
+  var TOKEN_COLORS = ['#C3E04A', '#4BA3FF', '#FFC44D', '#B794F6', '#E8323C', '#FF8B3D', '#FF7AC8', '#5ED3F3', '#3DDC97', '#F3F7F6']; // v200a2: daire fıstık, yıldız kırmızı, beşgen yeşil, hilal beyaz
   function mixHex(h, t, to) { var n = parseInt(h.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; function m(c) { return Math.round(c + (to - c) * t); } return '#' + [m(r), m(g), m(b)].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
   function tokenDefs() {
     var d = TOKEN_COLORS.map(function (c, i) { return '<linearGradient id="kg' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + mixHex(c, .34, 255) + '"/><stop offset=".48" stop-color="' + c + '"/><stop offset="1" stop-color="' + mixHex(c, .3, 0) + '"/></linearGradient>'; }).join('');
@@ -40,7 +42,7 @@
   }
   function sym(i) {
     var P = SYM_PATHS[i];
-    return '<svg class="sym s' + i + '" viewBox="0 0 24 24" aria-hidden="true"><g class="sh" transform="translate(0 1)" fill="#000" fill-opacity=".34">' + P + '</g><g fill="url(#kg' + i + ') ' + TOKEN_COLORS[i] + '">' + P +
+    return '<svg class="sym s' + i + '" viewBox="0 0 24 24" aria-hidden="true"><g class="sh" transform="translate(0 1)" fill="#000" fill-opacity=".34">' + P + '</g><g fill="url(#kg' + i + ') ' + TOKEN_COLORS[i] + '" fill-rule="evenodd">' + P +
       '</g><g fill="url(#kgl)">' + P + '</g><g fill="none" stroke="url(#kgr)" stroke-width=".8">' + P + '</g></svg>';
   }
   if (document.body) document.body.insertAdjacentHTML('afterbegin', tokenDefs());
@@ -166,10 +168,9 @@
       '<p class="about-ver">sürüm ' + APP_VERSION + '</p>' +
       '<div class="about-kicker">Yakında</div>' +
       '<ul class="about-list">' +
-      '<li>Yeni günlük modlar<small>Usta, Zamanlı ve Uzun Kod sırada</small></li>' +
+      '<li>Yeni günlük modlar<small>Zamanlı ve Uzun Kod sırada</small></li>' +
       '<li>Pratik modu<small>Günlük kodlar bitince istediğin kadar oyna</small></li>' +
       '<li>Arkadaşlarla oda<small>Aynı bulmacayı birlikte çözün, sonuçları karşılaştırın</small></li>' +
-      '<li>Yeni diller<small>Türkçe ve İngilizcenin yanına yenileri</small></li>' +
       '</ul>' +
       '<button class="share-app" data-a="shareApp" type="button">' + ICON.share.replace(/#F3F7F6/g, '#2EE9C2') + ' Oyunu arkadaşına gönder</button>' +
       '<p class="about-privacy">Kayıt yalnızca bu cihazda tutulur. Hesap, reklam ve takip yoktur.</p>' +
@@ -280,6 +281,23 @@
     nativeBackupWrite();
   }
   var S = load();
+  /* v2.0 geçişi: v1.3.x'te başlanmış (en az bir tahmin/deneme yapılmış ya da bitmiş) oyunlar 'eski kural' (lg=1) olarak işaretlenir;
+   * bu oyunlar eski bulmaca ve eski kurallarla devam eder/gösterilir. Hiç tahmin yapılmamış boş kayıtlar silinir, yeni kuralla açılır. */
+  var EPOCH_ISO = P.epoch || '2026-12-15';
+  function migrateV2() {
+    if (S.rv2) return;
+    Object.keys(S.days || {}).forEach(function (iso) {
+      var d = S.days[iso] || {};
+      ['klasik', 'tersine'].forEach(function (m) {
+        var r = d[m]; if (!r || r.lg) return;
+        if (played(r) || (r.status && r.status !== 'playing')) r.lg = 1; else delete d[m];
+      });
+    });
+    if (S.mini && !S.mini.lg) { if (played(S.mini) || (S.mini.status && S.mini.status !== 'playing')) S.mini.lg = 1; else S.mini = null; }
+    S.rv2 = 1;
+  }
+  migrateV2();
+  save();
   if (typeof S.sound !== 'boolean') S.sound = true;
   if (typeof S.haptics !== 'boolean') S.haptics = true;
 
@@ -418,9 +436,17 @@
 
   /* ---------- Oyun verisi ---------- */
   function dayRec(iso) { if (!S.days[iso]) S.days[iso] = {}; return S.days[iso]; }
+  function isLegacy(ctx) { if (ctx.mode === 'mini') return !!ctx.legacy; var r = gameRec(ctx); return !!(r && r.lg); }
   function klasikSpec(idx) { return { slots: P.klasik.slots, symbols: P.klasik.symbols, maxGuesses: P.klasik.maxGuesses, secret: P.klasik.codes[idx] }; }
-  function miniSpec() { return { slots: P.mini.slots, symbols: P.mini.symbols, maxGuesses: P.mini.maxGuesses, secret: P.mini.secret }; }
+  function miniSpec(ctx) {
+    if (ctx && isLegacy(ctx)) return { slots: P.legacy.mini.slots, symbols: P.legacy.mini.symbols, maxGuesses: P.legacy.mini.maxGuesses, secret: P.legacy.mini.secret, legacy: true };
+    var idx = ctx && ctx.idx != null ? ctx.idx : dayIndex(todayNum());
+    return { slots: P.mini.slots, symbols: P.mini.symbols, maxGuesses: P.mini.maxGuesses, secret: P.mini.codes[Math.max(0, Math.min(DAYS - 1, idx))] };
+  }
+  function ustaSpec(idx) { return { slots: P.usta.slots, symbols: P.usta.symbols, maxGuesses: P.usta.maxGuesses, secret: P.usta.codes[idx] }; }
   function tersineSpec(idx) { var t = P.tersine.puzzles[idx]; return { slots: P.tersine.slots, symbols: P.tersine.symbols, maxTries: P.tersine.maxTries, clues: t.clues, solution: t.solution }; }
+  function legacyKlasikSpec(idx) { var L = P.legacy.klasik; return { slots: L.slots, symbols: L.symbols, maxGuesses: L.maxGuesses, secret: L.codes[idx], legacy: true }; }
+  function legacyTersineSpec(idx) { var L = P.legacy.tersine, t = L.puzzles[idx]; return { slots: L.slots, symbols: L.symbols, maxTries: L.maxTries, clues: t.clues, solution: t.solution, legacy: true }; }
   var allCodesCache = {};
   function allCodes(slots, symbols) { var k = slots + 'x' + symbols; return allCodesCache[k] || (allCodesCache[k] = C.allCodes(slots, symbols)); }
   function remainingAfter(spec, guesses) {
@@ -429,15 +455,23 @@
   }
   /** Bir oyunun kaydı (yoksa oluşturur). ctx: {mode, iso, idx} */
   function gameRec(ctx, create) {
-    if (ctx.mode === 'mini') { if (!S.mini && create) S.mini = { guesses: [], status: 'playing', notes: {} }; return S.mini; }
+    if (ctx.mode === 'mini' && ctx.legacy) { if (!S.mini && create) S.mini = { guesses: [], status: 'playing', notes: {}, lg: 1 }; return S.mini; }
     var d = S.days[ctx.iso];
     if ((!d || !d[ctx.mode]) && !create) return null;
     d = dayRec(ctx.iso);
-    if (!d[ctx.mode]) d[ctx.mode] = ctx.mode === 'tersine' ? { tries: [], status: 'playing', notes: {} } : { guesses: [], status: 'playing', notes: {} };
+    if (!d[ctx.mode]) d[ctx.mode] = ctx.mode === 'tersine' ? { tries: [], status: 'playing', notes: {}, rv: 2 } : { guesses: [], status: 'playing', notes: {}, rv: 2 };
     return d[ctx.mode];
   }
-  function specFor(ctx) { return ctx.mode === 'mini' ? miniSpec() : ctx.mode === 'klasik' ? klasikSpec(ctx.idx) : tersineSpec(ctx.idx); }
-  function todayCtx(mode) { var n = todayNum(); return { mode: mode, iso: C.isoFromDayNumber(n), idx: dayIndex(n) }; }
+  function specFor(ctx) {
+    var lg = isLegacy(ctx);
+    if (ctx.mode === 'mini') return miniSpec(ctx);
+    if (ctx.mode === 'usta') return ustaSpec(ctx.idx);
+    if (ctx.mode === 'klasik') return lg ? legacyKlasikSpec(ctx.idx) : klasikSpec(ctx.idx);
+    return lg ? legacyTersineSpec(ctx.idx) : tersineSpec(ctx.idx);
+  }
+  function todayCtx(mode) { var n = todayNum(); var c = { mode: mode, iso: C.isoFromDayNumber(n), idx: dayIndex(n) }; if (mode === 'mini' && legacyMiniOpen()) c.legacy = true; return c; };
+  /** Eski kuralla başlanmış Mini hâlâ yarım ise o oynanır; bitmiş eski Mini yerinde kalır, yenisi günlük olur. */
+  function legacyMiniOpen() { return !!(S.mini && S.mini.lg && S.mini.status === 'playing'); }
 
   function syncDay() { var n = deviceDay(); if (n > (S.maxDay || 0)) { S.maxDay = n; save(); } }
   /** Sunucu saatiyle karşılaştır (aynı sitenin HEAD yanıtındaki Date başlığı). Çevrimdışıysa sessizce vazgeçer. */
@@ -459,23 +493,24 @@
   /** Gün bitti: Klasik ya da Tersine’den en az biri kazandı veya kaybetti (ısınma/Mini sayılmaz). */
   function dayFinished(iso) {
     var d = S.days[iso]; if (!d) return false;
-    return (d.klasik && d.klasik.status !== 'playing') || (d.tersine && d.tersine.status !== 'playing');
+    return (d.klasik && d.klasik.status !== 'playing') || (d.tersine && d.tersine.status !== 'playing') || (d.usta && d.usta.status !== 'playing');
   }
   /** Gün çözüldü: Klasik ya da Tersine’den en az biri kazanıldı. */
   function dayWon(iso) {
     var d = S.days[iso]; if (!d) return false;
-    return (d.klasik && d.klasik.status === 'won') || (d.tersine && d.tersine.status === 'won');
+    return (d.klasik && d.klasik.status === 'won') || (d.tersine && d.tersine.status === 'won') || (d.usta && d.usta.status === 'won');
   }
   /** Gün oynandı: o gün en az bir tahmin/deneme var (yarım oyun dahil). */
   function dayPlayed(iso) {
     var d = S.days[iso]; if (!d) return false;
-    return played(d.klasik) || played(d.tersine);
+    return played(d.klasik) || played(d.tersine) || played(d.usta);
   }
   function hasResultHistory() {
     return Object.keys(S.days || {}).some(function (iso) {
       var d = S.days[iso] || {};
       return (d.klasik && (d.klasik.status === 'won' || d.klasik.status === 'lost')) ||
-             (d.tersine && (d.tersine.status === 'won' || d.tersine.status === 'lost'));
+             (d.tersine && (d.tersine.status === 'won' || d.tersine.status === 'lost')) ||
+             (d.usta && (d.usta.status === 'won' || d.usta.status === 'lost'));
     });
   }
   function countBack(from, pred) {
@@ -512,6 +547,16 @@
    * Günlük kayıtta kazanma/kaybetme varsa tarihçeden yeniden hesaplanır (eski kayıtlarda da doğru olur).
    * Tarihçe yoksa saklı değerler (varsa) olduğu gibi bırakılır.
    */
+  /** Tek modun kendi serisi (Usta): o modu bitirdiği ardışık günler. */
+  function modeStreak(mode) {
+    var fin = function (iso) { var d = S.days[iso]; return !!(d && d[mode] && d[mode].status !== 'playing'); };
+    var won = function (iso) { var d = S.days[iso]; return !!(d && d[mode] && d[mode].status === 'won'); };
+    var n = todayNum(), iso = C.isoFromDayNumber(n), play, win;
+    play = countBack(fin(iso) ? n : n - 1, fin);
+    if (fin(iso)) win = won(iso) ? countBack(n, won) : 0;
+    else win = won(C.isoFromDayNumber(n - 1)) ? countBack(n - 1, won) : 0;
+    return { play: play, win: win, maxPlay: Math.max(maxRun(fin), play), maxWin: Math.max(maxRun(won), win) };
+  }
   function streaks() {
     if (hasResultHistory()) {
       var play = playStreak(), win = winStreak();
@@ -578,12 +623,16 @@
   function buildShare(ctx) {
     var rec = gameRec(ctx), spec = specFor(ctx), head, lines = [];
     var n = ctx.idx + 1;
-    if (ctx.mode === 'mini') head = APP + ' • Mini (ilk oyun)';
-    else head = APP + ' #' + n + ' • ' + (ctx.mode === 'klasik' ? 'Klasik' : 'Tersine');
+    if (ctx.mode === 'mini') head = ctx.legacy ? APP + ' • Mini (ilk oyun)' : APP + ' #' + n + ' • Mini';
+    else head = APP + ' #' + n + ' • ' + MODE_NAME[ctx.mode];
     lines.push(head);
     if (ctx.mode === 'tersine') {
       lines.push(rec.status === 'won' ? 'Çözüldü ' + rec.tries.length + '. denemede' : 'Çözülemedi');
-      lines.push(rec.tries.map(function (tr) { return sameCode(tr.code, spec.solution) ? (S.hc ? '🟧' : '🟩') : '🟥'; }).join(''));
+      if (spec.legacy) lines.push(rec.tries.map(function (tr) { return sameCode(tr.code, spec.solution) ? (S.hc ? '🟧' : '🟩') : '🟥'; }).join(''));
+      else rec.tries.forEach(function (tr) { lines.push(C.feedback(spec.solution, tr.code).map(sq).join('')); });
+    } else if (ctx.mode === 'usta') {
+      lines.push(rec.status === 'won' ? 'Çözüldü ' + rec.guesses.length + ' tahminde' : 'Çözülemedi • son hamlede ' + rec.remaining + ' olasılık kalmıştı');
+      rec.guesses.forEach(function (g) { var c = countFB(spec.secret, g); lines.push('●'.repeat(c.exact) + '◐'.repeat(c.near) + '  (' + c.exact + ' doğru yerde, ' + c.near + ' yanlış yerde)'); });
     } else {
       lines.push(rec.status === 'won' ? 'Çözüldü ' + rec.guesses.length + ' tahminde' : 'Çözülemedi • son hamlede ' + rec.remaining + ' olasılık kalmıştı');
       rec.guesses.forEach(function (g) { lines.push(C.feedback(spec.secret, g).map(sq).join('')); });
@@ -672,13 +721,14 @@
   var SITE_URL = CFG.shareUrl || 'https://ebubekirciftel.github.io/KomboLock/';
   var CARD_SHOW_SYMBOLS = false; // true: karoların içinde semboller de görünür (oyunu bilmeyene ipucu verir, bu yüzden kapalı)
   var CARD_W = 1080, CARD_H = 1350;
-  var SYM_COLORS = ['#FF6B7A', '#4BA3FF', '#FFC44D', '#B794F6', '#3DDC97', '#FF8B3D', '#FF7AC8', '#5ED3F3'];
+  var SYM_COLORS = TOKEN_COLORS; var SYM_COLORS_OLD = ['#FF6B7A', '#4BA3FF', '#FFC44D', '#B794F6', '#3DDC97', '#FF8B3D', '#FF7AC8', '#5ED3F3'];
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   var SYM_CANVAS = [
     'M12 3.4a8.6 8.6 0 1 1 0 17.2a8.6 8.6 0 1 1 0-17.2Z', 'M7 4.6h10a2.4 2.4 0 0 1 2.4 2.4v10a2.4 2.4 0 0 1-2.4 2.4H7a2.4 2.4 0 0 1-2.4-2.4V7A2.4 2.4 0 0 1 7 4.6Z'
-  ].concat(SYM_PATHS.slice(2).map(function (p) { return p.replace(/^<path d="/, '').replace(/"\/>$/, ''); }));
+  ].concat(SYM_PATHS.slice(2, 8).map(function (p) { return p.replace(/^<path d="/, '').replace(/"\/>$/, ''); }));
+  SYM_CANVAS.push(SYM_PATHS[8].replace(/^<path d="/, '').replace(/"\/>$/, ''), SYM_PATHS[9].replace(/^<path d="/, '').replace(/"\/>$/, ''));
   function drawSym(g, i, cx, cy, size, color) {
-    var p = new Path2D(SYM_CANVAS[i]); g.save(); g.translate(cx - size / 2, cy - size / 2); g.scale(size / 24, size / 24); g.fillStyle = color; g.fill(p); g.restore();
+    var p = new Path2D(SYM_CANVAS[i]); g.save(); g.translate(cx - size / 2, cy - size / 2); g.scale(size / 24, size / 24); g.fillStyle = color; g.fill(p, 'evenodd'); g.restore();
   }
   /** Parlak jeton rozeti (uygulamadaki köşe rozetleriyle aynı dil): renk + şekil birlikte. kind: 2 ✓ nane · 1 ↔ kehribar · 0 ✕ gri · 'bad' ✕ kırmızı */
   function drawBadge(g, cx, cy, r, kind) {
@@ -764,15 +814,17 @@
   function cardData(ctx) {
     var rec = gameRec(ctx), spec = specFor(ctx), won = rec.status === 'won', n = ctx.idx + 1;
     var d = { won: won, mode: ctx.mode };
-    d.modeLabel = ctx.mode === 'mini' ? 'MİNİ · ISINMA' : (ctx.mode === 'klasik' ? 'KLASİK' : 'TERSİNE');
-    d.num = ctx.mode === 'mini' ? 0 : n;
+    d.modeLabel = ctx.mode === 'mini' ? 'MİNİ · ISINMA' : MODE_NAME[ctx.mode].toLocaleUpperCase('tr'); d.legacy = !!spec.legacy;
+    d.num = (ctx.mode === 'mini' && ctx.legacy) ? 0 : n;
     d.date = ctx.iso ? fmtDate(C.parseISO(ctx.iso)) : '';
     if (ctx.mode === 'tersine') {
       d.title = won ? 'Buldum!' : 'Bu sefer olmadı';
-      d.sub = won ? rec.tries.length + '. denemede' : 'Üç deneme bitti';
-      d.rows = rec.tries.map(function (tr) { return new Array(spec.slots).fill(sameCode(tr.code, spec.solution) ? 2 : 'bad'); });
+      d.sub = won ? rec.tries.length + '. denemede' : spec.maxTries + ' deneme bitti';
+      if (spec.legacy) d.rows = rec.tries.map(function (tr) { return new Array(spec.slots).fill(sameCode(tr.code, spec.solution) ? 2 : 'bad'); });
+      else d.rows = rec.tries.map(function (tr) { return C.feedback(spec.solution, tr.code); });
       d.totalRows = spec.maxTries;
     } else {
+      if (ctx.mode === 'usta') d.counts = rec.guesses.map(function (g) { return countFB(spec.secret, g); });
       d.title = won ? 'Çözdüm!' : 'Bu sefer olmadı';
       d.sub = won ? rec.guesses.length + ' tahminde' : 'Son hamlede ' + rec.remaining + ' olasılık kalmıştı';
       d.rows = rec.guesses.map(function (g) { return C.feedback(spec.secret, g); });
@@ -809,12 +861,21 @@
     g.fillStyle = d.won ? accent : '#F3F7F6'; g.font = '700 100px ' + H; g.fillText(d.title, CARD_W / 2, 462);
     g.fillStyle = d.won ? '#F3F7F6' : 'rgba(243,247,246,.6)'; g.font = '600 52px ' + H; g.fillText(d.sub, CARD_W / 2, 528);
     // tahmin ızgarası (ortalı; dolu satırlar)
-    var rows = d.rows.length, shown = d.mode === 'tersine' ? d.totalRows : rows, AV = 610;
+    var rows = d.rows.length, shown = d.mode === 'tersine' && d.legacy ? d.totalRows : rows, AV = 610;
     var ts = Math.min(136, Math.floor(AV / (shown + (shown - 1) * .14))), gap = Math.round(ts * .14), gw = d.slots * ts + (d.slots - 1) * gap;
     var gh = shown * ts + (shown - 1) * gap, top = 590 + Math.max(0, (AV - gh) / 2);
     for (var r = 0; r < shown; r++) for (var c = 0; c < d.slots; c++) {
       var x = (CARD_W - gw) / 2 + c * (ts + gap), y = top + r * (ts + gap);
-      drawMarkTile(g, x, y, ts, r < rows ? d.rows[r][c] : 'empty', d.symRows && r < rows ? d.symRows[r][c] : null);
+      drawMarkTile(g, x, y, ts, d.counts ? (r < rows ? null : 'empty') : (r < rows ? d.rows[r][c] : 'empty'), d.symRows && r < rows ? d.symRows[r][c] : null);
+    }
+    if (d.counts) {
+      g.textAlign = 'left'; g.textBaseline = 'middle';
+      for (var q = 0; q < rows; q++) {
+        var yy = top + q * (ts + gap) + ts / 2, xx = (CARD_W + gw) / 2 + gap * 2;
+        g.fillStyle = S.hc ? '#FF9F1C' : '#2EE9C2'; g.font = '700 ' + Math.round(ts * .5) + 'px ' + H; g.fillText(String(d.counts[q].exact), xx, yy);
+        g.fillStyle = S.hc ? '#3FA7FF' : '#FFC44D'; g.fillText('· ' + d.counts[q].near, xx + ts * .45, yy);
+      }
+      g.textBaseline = 'alphabetic';
     }
     // alt bilgi
     g.textAlign = 'center'; g.fillStyle = 'rgba(243,247,246,.6)'; g.font = '500 36px ' + H; g.fillText('Sen de çöz', CARD_W / 2, 1245);
@@ -876,7 +937,14 @@
   function go(name, extra) {
     revealToken++;
     var wasSub = isSub(route.name, route), pop = extra && extra.__pop; if (extra) { extra = Object.assign({}, extra); delete extra.__pop; }
-    route = Object.assign({ name: name }, extra || {}); ui.current = []; ui.noteMode = false; ui.reveal = -1; ui.msg = ''; ui.badClues = [];
+    route = Object.assign({ name: name }, extra || {}); ui.current = []; ui.noteMode = false;
+    if (name === 'game' && route.ctx) {
+      var drec = gameRec(route.ctx);
+      if (drec && drec.status === 'playing' && Array.isArray(drec.draft)) {
+        var dsl = specFor(route.ctx).slots, dsy = specFor(route.ctx).symbols;
+        ui.current = drec.draft.slice(0, dsl).map(function (x) { return (typeof x === 'number' && x >= 0 && x < dsy) ? x : null; });
+      }
+    } ui.reveal = -1; ui.msg = ''; ui.badClues = [];
     histSync(wasSub, isSub(name, route), pop);
     render(); var sc = $('.scroll'); if (sc) sc.scrollTop = 0;
   }
@@ -891,7 +959,14 @@
     syncDay(); S.opened[todayISO()] = true; save();
     if (FIRST_RUN_GATE && !IS_NATIVE && !S.addedAck) return go('gate');
     if (!S.tutorial) { resetTut(); return go('tutorial'); }
-    if (S.mini && S.mini.status === 'playing') return go('game', { ctx: { mode: 'mini' } }); // eski sürümde yarım kalan ısınma
+    if (legacyMiniOpen()) return go('game', { ctx: todayCtx('mini') }); // eski kuralla yarım kalan Mini
+    try {
+      var rs = JSON.parse(sessionStorage.getItem(RESUME_KEY) || 'null');
+      if (rs && rs.name === 'game' && rs.ctx && rs.ctx.mode && (rs.ctx.mode === 'mini' || (rs.ctx.iso === todayISO() && inTable(rs.ctx.idx)))) {
+        var rr2 = gameRec(rs.ctx);
+        return go('game', { ctx: rs.ctx });
+      }
+    } catch (e) { /* yoksay */ }
     go('home');
   }
   /** Öğretici bitince (ya da atlanınca): doğrudan bugünün Klasik bulmacası; bugün bulmaca yoksa ana sayfa. */
@@ -936,7 +1011,7 @@
     return '<div class="screen">' + topbar('Hoş geldin') + '<div class="scroll tut">' +
       '<div class="center" style="margin:6px 0 14px">' + LOGO.replace('class="logo"', 'class="logo" style="width:72px;height:72px;margin:0 auto"') + '</div>' +
       '<h2 class="center">Önce ana ekrana ekle</h2>' +
-      '<p class="center">' + APP + ' her gün yeni bir gizli kod verir. Kaydın (serin) kaybolmasın diye oyunu <b style="color:var(--text)">ana ekrandan</b> açmalısın. Bir dakikanı alır.</p>' +
+      '<p class="center">' + 'Serin kaybolmasın diye oyunu <b style="color:var(--text)">ana ekrandan</b> aç. Bir dakikanı alır.</p>' +
       installSteps() +
       '<p class="small dim center mt12">Bilgisayardaysan da alttaki düğmeyle devam edebilirsin.</p>' +
       '</div><div class="dock"><button class="btn" data-a="ackAdded">Ekledim, devam et</button></div></div>';
@@ -1037,9 +1112,12 @@
   }
 
   function keysHTML(spec, rec, disabled) {
-    var cols = spec.symbols === 8 ? 4 : spec.symbols;
+    var cols = spec.symbols >= 9 ? 5 : spec.symbols === 8 ? 4 : spec.symbols;
     var html = '<div class="keys' + (ui.noteMode ? ' notemode' : '') + '" style="grid-template-columns:repeat(' + cols + ',1fr)">';
-    for (var i = 0; i < spec.symbols; i++) {
+    var order = []; for (var j = 0; j < spec.symbols; j++) order.push(j);
+    if (spec.symbols === 10) order = [0, 1, 2, 3, 8, 5, 6, 7, 9, 4]; // v200a2: 10 sembollü klavyede beşgen yıldızın yerine, hilal ve yıldız en sonda
+    for (var oi = 0; oi < order.length; oi++) {
+      var i = order[oi];
       var n = (rec.notes && rec.notes[i]) || 'olabilir';
       var badge = n === 'kesin' ? '<span class="badge kesin">✓</span>' : n === 'yok' ? '<span class="badge yok">✕</span>' : '';
       html += '<button class="key k' + i + ' n-' + n + '" data-a="key" data-i="' + i + '" ' + (disabled ? 'disabled' : '') + ' aria-label="' + SYM_NAMES[i] + (n !== 'olabilir' ? ' (not: ' + n + ')' : '') + '">' + sym(i) + badge + '</button>';
@@ -1065,23 +1143,31 @@
     return out;
   }
 
+  var MODE_NAME = { klasik: 'Klasik', tersine: 'Tersine', usta: 'Usta', mini: 'Mini' };
+  /** Sayi geri bildirimi (Usta): kac sembol dogru yerde, kac sembol dogru ama yanlis yerde. */
+  function countFB(secret, guess) { var m = C.feedback(secret, guess), a = 0, b = 0; m.forEach(function (x) { if (x === 2) a++; else if (x === 1) b++; }); return { exact: a, near: b }; }
+  function countHTML(secret, guess) {
+    var c = countFB(secret, guess);
+    return '<span class="cnt" role="img" aria-label="' + c.exact + ' doğru yerde, ' + c.near + ' yanlış yerde"><span class="cnt-i c2"><i></i><b>' + c.exact + '</b></span><span class="cnt-i c1"><i></i><b>' + c.near + '</b></span></span>';
+  }
   function screenGame() {
     var ctx = route.ctx, spec = specFor(ctx), rec = gameRec(ctx, true);
     while (ui.current.length < spec.slots) ui.current.push(null);
     var finished = rec.status !== 'playing';
     if (ctx.mode === 'tersine') return screenTersine(ctx, spec, rec, finished);
-    var title = ctx.mode === 'mini' ? 'Mini · ilk oyun' : 'Klasik ' + plateHTML(ctx.idx + 1);
+    var usta = ctx.mode === 'usta';
+    var title = ctx.mode === 'mini' ? (ctx.legacy ? 'Mini · eski kural' : 'Mini ' + plateHTML(ctx.idx + 1)) : MODE_NAME[ctx.mode] + ' ' + plateHTML(ctx.idx + 1);
     var left = spec.maxGuesses - rec.guesses.length;
     var right = '<div class="pill" aria-live="polite">Kalan: ' + left + '</div>';
-    var back = 'home';
     var rows = '';
     for (var r = 0; r < spec.maxGuesses; r++) {
-      rows += '<div class="brow" role="group" aria-label="' + (r + 1) + '. tahmin">';
+      rows += '<div class="brow' + (usta ? ' urow' : '') + '" role="group" aria-label="' + (r + 1) + '. tahmin">';
       if (r < rec.guesses.length) {
         var g = rec.guesses[r], m = C.feedback(spec.secret, g);
-        for (var i = 0; i < spec.slots; i++) rows += tile(g[i], m[i], r === ui.reveal ? 'reveal" style="--d:' + (0.04 + i * REVEAL_STEP / 1000) + 's' : '');
-      } else if (r === rec.guesses.length && !finished) rows += inputRow(spec);
-      else for (var j = 0; j < spec.slots; j++) rows += tile(null);
+        for (var i = 0; i < spec.slots; i++) rows += tile(g[i], usta ? null : m[i], (r === ui.reveal ? 'reveal" style="--d:' + (0.04 + i * REVEAL_STEP / 1000) + 's' : '') + (usta ? ' plain' : ''));
+        if (usta) rows += countHTML(spec.secret, g);
+      } else if (r === rec.guesses.length && !finished) { rows += inputRow(spec); if (usta) rows += '<span class="cnt empty"></span>'; }
+      else { for (var j = 0; j < spec.slots; j++) rows += tile(null); if (usta) rows += '<span class="cnt empty"></span>'; }
       rows += '</div>';
     }
     var hint = '';
@@ -1091,14 +1177,48 @@
     if (ctx.mode === 'klasik' && !S.seenPlayHint && !finished && rec.guesses.length === 0) {
       hint = '<div class="hint play"><span>Sembollere dokunarak 4 yuvayı doldur, sonra <b>Tahmin et</b>’e bas.</span><button data-a="hidePlayHint">Tamam</button></div>';
     }
-    return '<div class="screen">' + topbar(title, { back: back, right: right }) +
-      '<div class="game-body"><div class="legend"><span><i class="l2"></i>doğru yer</span><span><i class="l1"></i>yanlış yer</span><span><i class="l0"></i>yok</span></div>' +
-      '<div class="board-wrap" id="bw" data-rows="' + spec.maxGuesses + '" data-slots="' + spec.slots + '"><div class="board" id="board">' + rows + '</div>' +
+    var legend = usta
+      ? '<div class="legend ulegend"><span><i class="ci c2"></i>sayı = doğru yerde</span><span><i class="ci c1"></i>sayı = doğru sembol, yanlış yerde</span></div>'
+      : '<div class="legend"><span><i class="l2"></i>doğru yer</span><span><i class="l1"></i>yanlış yer</span><span><i class="l0"></i>yok</span></div>';
+    var note = usta && !finished && rec.guesses.length === 0 ? '<div class="clue-head" style="margin-top:6px">Usta: işaretler hangi sembolün doğru olduğunu söylemez, sadece kaç tane olduğunu söyler.</div>' : '';
+    return '<div class="screen">' + topbar(title, { back: 'home', right: right }) +
+      '<div class="game-body">' + legend +
+      '<div class="board-wrap" id="bw" data-rows="' + spec.maxGuesses + '" data-slots="' + spec.slots + '"><div class="board' + (usta ? ' uboard' : '') + '" id="board">' + rows + '</div>' + note +
       '<div class="msg ' + ui.msgType + '" aria-live="polite">' + ui.msg + '</div></div>' + hint +
       dockHTML(spec, rec, finished, 'Tahmin et') + '</div></div>';
   }
 
   function screenTersine(ctx, spec, rec, finished) {
+    if (spec.legacy) return screenTersineLegacy(ctx, spec, rec, finished);
+    var left = spec.maxTries - rec.tries.length;
+    var right = '<div class="pill" aria-live="polite">Kalan: ' + left + '</div>';
+    var clues = '';
+    spec.clues.forEach(function (c, ci) {
+      clues += '<div class="brow trow"><span class="rn">' + (ci + 1) + '</span>';
+      for (var i = 0; i < spec.slots; i++) clues += tile(c.guess[i], c.marks[i]);
+      clues += '<span class="rn r"></span></div>';
+    });
+    var tries = '';
+    rec.tries.forEach(function (tr, ti) {
+      var ok = sameCode(tr.code, spec.solution), m = C.feedback(spec.solution, tr.code);
+      tries += '<div class="brow trow" role="group" aria-label="' + (ti + 1) + '. deneme"><span class="rn">' + (ti + 1) + '.</span>';
+      for (var i = 0; i < spec.slots; i++) tries += tile(tr.code[i], m[i]);
+      tries += '<span class="rn r ' + (ok ? 'status-ok' : 'status-bad') + '">' + (ok ? '✓' : '✗') + '</span></div>';
+    });
+    for (var e = rec.tries.length; e < spec.maxTries; e++) {
+      tries += '<div class="brow trow"><span class="rn">' + (e + 1) + '.</span>';
+      if (e === rec.tries.length && !finished) tries += inputRow(spec);
+      else for (var q = 0; q < spec.slots; q++) tries += tile(null);
+      tries += '<span class="rn r"></span></div>';
+    }
+    return '<div class="screen">' + topbar('Tersine ' + plateHTML(ctx.idx + 1), { back: 'home', right: right }) +
+      '<div class="game-body"><div class="legend"><span><i class="l2"></i>doğru yer</span><span><i class="l1"></i>yanlış yer</span><span><i class="l0"></i>yok</span></div>' +
+      '<div class="board-wrap" id="bw" data-rows="' + (spec.clues.length + spec.maxTries) + '" data-extra="44" data-slots="' + spec.slots + '"><div class="clue-head">Bu 3 ipucuna uyan kodu bul. İpuçlarında bazı semboller hiç denenmemiş; uyan <b>birden fazla</b> kod olabilir. <b>' + spec.maxTries + ' deneme</b> hakkın var, yanlış denemen Klasik gibi işaretlenir.</div>' +
+      '<div class="board tboard" id="board"><div class="tlabel">İpuçları</div>' + clues + '<div class="tlabel">Denemelerin</div>' + tries + '</div>' +
+      '<div class="msg ' + ui.msgType + '" aria-live="polite">' + ui.msg + '</div></div>' +
+      dockHTML(spec, rec, finished, 'Dene') + '</div></div>';
+  }
+  function screenTersineLegacy(ctx, spec, rec, finished) {
     var left = spec.maxTries - rec.tries.length;
     var right = '<div class="pill" aria-live="polite">Kalan: ' + left + '</div>';
     var clues = '';
@@ -1111,7 +1231,7 @@
     if (rec.tries.length) {
       tries = '<div class="tries">' + rec.tries.map(function (tr, ti) {
         var ok = sameCode(tr.code, spec.solution);
-        return '<div class="try"><span>' + (ti + 1) + '.</span>' + tr.code.map(function (s) { return tile(s, null); }).join('') + '<span class="' + (ok ? 'status-ok' : 'status-bad') + '">' + (ok ? '✓ doğru' : '✗ ipucu ' + tr.bad.map(function (b) { return b + 1; }).join(', ')) + '</span></div>';
+        return '<div class="try"><span>' + (ti + 1) + '.</span>' + tr.code.map(function (s) { return tile(s, null); }).join('') + '<span class="' + (ok ? 'status-ok' : 'status-bad') + '">' + (ok ? '✓ doğru' : '✗ ipucu ' + (tr.bad || []).map(function (b) { return b + 1; }).join(', ')) + '</span></div>';
       }).join('') + '</div>';
     }
     var input = finished ? '' : '<div class="divider"></div><div class="clue-head">Kodu yaz</div><div class="brow input-row"><span class="rn"></span>' + inputRow(spec) + '<span class="rn r"></span></div>';
@@ -1135,7 +1255,7 @@
     var title, sub;
     if (ctx.mode === 'tersine') {
       title = won ? 'Buldun!' : 'Bu sefer olmadı';
-      sub = won ? rec.tries.length + '. denemede doğru kodu buldun.' : '3 deneme bitti. Doğru kod:';
+      sub = won ? rec.tries.length + '. denemede doğru kodu buldun.' : spec.maxTries + ' deneme bitti. Doğru kod:';
     } else {
       title = won ? 'Çözdün!' : 'Bu sefer olmadı';
       sub = won ? rec.guesses.length + ' tahminde çözdün.' : 'Hakların bitti. Gizli kod:';
@@ -1148,43 +1268,49 @@
       html += '<div class="explain center" id="remaining"><b>Son hamlede ' + rec.remaining + ' olasılık kalmıştı.</b>' + (rec.remaining === 1 ? ' Kod artık tek seçenekti; bir hak daha olsa bulurdun.' : '') + '</div>';
     }
     if (ctx.mode === 'mini') {
-      html += '<div class="explain"><b>Isınma bitti.</b> Günün iki oyunu seni bekliyor: <b>Klasik</b> (8 sembol, 6 hak) ve <b>Tersine</b> (hazır ipuçlarından tek kodu bul). İkisi de her gün yenilenir.</div>' +
+      html += '<div class="explain"><b>Isınma bitti.</b> Günün oyunları seni bekliyor: <b>Klasik</b> (10 sembol, 6 hak), <b>Tersine</b> (3 ipucu, 2 deneme) ve <b>Usta</b> (sayılı ipucu, 8 hak). Hepsi her gün yenilenir.</div>' +
         '<button class="btn mt16" data-a="home">Günün oyunlarına geç</button>' +
         '<div id="cardPreview" class="card-prev mt16"></div>' +
         '<button class="btn mt12" data-a="share">' + ICON.share.replace(/#F3F7F6/g, '#04221B') + ' Paylaş</button>' +
         '<div class="row2 mt12"><button class="btn secondary sm" data-a="saveCard">' + (IS_NATIVE ? 'Görseli paylaş / kaydet' : 'Görsel olarak kaydet') + '</button><button class="btn secondary sm" data-a="viewBoard">Tahtayı gör</button></div>';
     } else {
-      var other = ctx.mode === 'klasik' ? 'tersine' : 'klasik';
-      var orec = gameRec(todayCtx(other));
-      var otherOpen = ctx.iso === todayISO() && (!orec || orec.status === 'playing') && inTable(ctx.idx);
+      var order = ['klasik', 'tersine', 'usta'], oi = order.indexOf(ctx.mode), other = null, orec = null;
+      for (var oj = 1; oj < order.length && ctx.mode !== 'mini'; oj++) { var cand = order[(oi + oj) % order.length]; var cr = gameRec(todayCtx(cand)); if (!cr || cr.status === 'playing') { other = cand; orec = cr; break; } }
+      var otherOpen = !!other && ctx.iso === todayISO() && inTable(ctx.idx);
       html += '<button class="btn mt16" data-a="share">' + ICON.share.replace(/#F3F7F6/g, '#04221B') + ' Paylaş</button>' +
-        (otherOpen ? '<button class="btn secondary mt12" data-a="play" data-v="' + other + '">Sırada: ' + (other === 'klasik' ? 'Klasik' : 'Tersine') + ' →</button>' : '') +
+        (otherOpen ? '<button class="btn secondary mt12" data-a="play" data-v="' + other + '">Sırada: ' + MODE_NAME[other] + ' →</button>' : '') +
         '<p class="center small dim mt12">Yeni kodlara kalan: <span class="countdown">' + fmtCountdown(msToMidnight()) + '</span></p>' +
         '<div id="cardPreview" class="card-prev mt16"></div>' +
         '<div class="row2 mt12"><button class="btn secondary sm" data-a="saveCard">' + (IS_NATIVE ? 'Görseli paylaş / kaydet' : 'Görsel olarak kaydet') + '</button><button class="btn secondary sm" data-a="copyShare">Metni kopyala</button></div>' +
         '<div class="row2 mt12"><button class="btn secondary sm" data-a="viewBoard">Tahtayı gör</button><button class="btn secondary sm" data-a="stats">İstatistikler</button></div>' +
         '<button class="btn ghost mt12" data-a="home">Ana sayfa</button>';
     }
-    var t = ctx.mode === 'mini' ? 'Mini sonucu' : (ctx.mode === 'klasik' ? 'Klasik' : 'Tersine') + ' ' + plateHTML(ctx.idx + 1);
+    var t = ctx.mode === 'mini' ? 'Mini sonucu' : MODE_NAME[ctx.mode] + ' ' + plateHTML(ctx.idx + 1);
     return '<div class="screen">' + topbar(t, { back: 'home' }) + '<div class="scroll">' + html + '</div></div>';
   }
   function inTable(idx) { return idx >= 0 && idx < DAYS; }
 
   function modeRow(mode, idx) {
-    var ctx = todayCtx(mode), rec = gameRec(ctx), st, btn;
-    var name = mode === 'klasik' ? 'Klasik' : 'Tersine';
-    var desc = mode === 'klasik' ? '4 sembollü kodu 6 hakta bul' : '4 ipucuna uyan tek kodu bul · 3 deneme';
+    var ctx = todayCtx(mode), rec = gameRec(ctx), st, btn, spec = specFor(ctx);
+    var name = MODE_NAME[mode];
+    var lg = !!spec.legacy;
+    var desc = mode === 'klasik' ? (lg ? 'Eski kural · 8 sembol, 6 hak' : '10 sembolden 4’lü kodu 6 hakta bul')
+      : mode === 'usta' ? 'Sayılı ipucu: kaç doğru yerde, kaç yanlış yerde · 8 hak'
+      : (lg ? 'Eski kural · 4 ipucuna uyan tek kodu bul' : '3 ipucuna uyan kodu bul · 2 deneme');
+    var tries = mode === 'tersine';
+    var used = rec ? ((tries ? rec.tries : rec.guesses) || []).length : 0;
+    var max = tries ? spec.maxTries : spec.maxGuesses;
     if (!rec || !played(rec)) { st = desc; btn = '<span class="go">Oyna</span>'; }
     else if (rec.status === 'playing') {
-      st = mode === 'klasik' ? 'Devam ediyor · ' + rec.guesses.length + '/' + P.klasik.maxGuesses + ' tahmin' : 'Devam ediyor · ' + rec.tries.length + '/3 deneme';
+      st = 'Devam ediyor · ' + used + '/' + max + (tries ? ' deneme' : ' tahmin') + (lg ? ' · eski kural' : '');
       btn = '<span class="go">Devam</span>';
     } else if (rec.status === 'won') {
-      st = '<span class="status-ok">Çözüldü · ' + (mode === 'klasik' ? rec.guesses.length + ' tahminde' : rec.tries.length + '. denemede') + '</span>';
+      st = '<span class="status-ok">Çözüldü · ' + (tries ? used + '. denemede' : used + ' tahminde') + '</span>';
       btn = '<span class="go done">Sonuç</span>';
     } else { st = '<span class="status-bad">Çözülemedi</span>'; btn = '<span class="go done">Sonuç</span>'; }
-    return '<button class="mode" style="width:100%;text-align:left" data-a="play" data-v="' + mode + '"><span class="mi">' + (mode === 'klasik' ? ICON.grid : ICON.rev) + '</span><span class="mt"><b>' + name + '</b><span>' + st + '</span></span>' + btn + '</button>';
+    var ico = mode === 'klasik' ? ICON.grid : mode === 'usta' ? ICON.dots : ICON.rev;
+    return '<button class="mode" style="width:100%;text-align:left" data-a="play" data-v="' + mode + '"><span class="mi">' + ico + '</span><span class="mt"><b>' + name + '</b><span>' + st + '</span></span>' + btn + '</button>';
   }
-
   function screenHome() {
     var n = todayNum(), idx = dayIndex(n);
     var sub = inTable(idx) ? homeDayTag(idx + 1) : '';
@@ -1202,14 +1328,16 @@
       day = '<div class="card daycard ended"><div class="kicker">Hepsi bitti</div><div class="date">Hepsini oynadın!</div><p class="muted small">Şu an yayınlanmış tüm kodları bitirdin. Yeni kodlar için uygulamayı güncelle' + (IS_NATIVE ? ' (Google Play).' : ': kapatıp ana ekran simgesinden yeniden aç.') + '</p></div>';
     } else {
       day = '<div class="card daycard daycard-plus"><div class="kicker">Günün oyunları</div><div class="date">' + fmtDate(n) + '</div><div class="small muted" style="margin-bottom:14px">' + weekday(n) + '</div>' +
-        modeRow('klasik', idx) + '<div class="divider" style="margin:14px 0"></div>' + modeRow('tersine', idx) + '</div>';
+        modeRow('klasik', idx) + '<div class="divider" style="margin:12px 0"></div>' + modeRow('tersine', idx) + '<div class="divider" style="margin:12px 0"></div>' + modeRow('usta', idx) + '</div>';
     }
     var st = streaks();
     var stats = homeStatsHTML(st);
     var bottom = '<div class="home-fill"></div><div class="home-bottom">' + weekStripHTML(st.play) +
       '<button class="share-app" type="button" data-a="shareApp">' + ICON.share.replace(/#F3F7F6/g, '#2EE9C2') + ' Arkadaşına gönder</button></div>';
     var warn = (!IS_NATIVE && !S.standalone && !isStandalone()) ? '<button class="explain" style="width:100%;text-align:left;margin-top:12px" data-a="install"><b>Ana ekrandan açmıyorsun.</b> Kaydın kaybolmasın diye oyunu ana ekrandaki simgeden aç. Nasıl? →</button>' : '';
-    var warmup = (!S.mini || S.mini.status === 'playing') ? '<button class="linkbtn" style="display:block;margin:10px auto 0" data-a="playMini">Isınma oyunu: Mini →</button>' : '';
+    var mrec = gameRec(todayCtx('mini'));
+    var mst = !mrec || !played(mrec) ? 'Isınma · her gün yeni' : mrec.status === 'playing' ? 'Devam ediyor · ' + mrec.guesses.length + ' tahmin' : mrec.status === 'won' ? 'Bugün çözüldü · tekrar oyna' : 'Bugün çözülemedi · tekrar bak';
+    var warmup = '<button class="minibtn" type="button" data-a="playMini"><span class="mb-t">Mini · tekrar oyna</span><span class="mb-s">' + mst + '</span><span class="mb-go">›</span></button>';
     var clk = clockSuspect() ? '<div class="warnbox"><b>Telefonunun saati yanlış görünüyor.</b> Oyun doğru güne göre çalışıyor; bugünün kodları ve serin bundan etkilenmez.</div>' : '';
     var store = storageOK ? '' : '<div class="warnbox">Bu tarayıcı kayıt tutmaya izin vermiyor (gizli sekme olabilir). Oyunlar kapatınca silinir.</div>';
     return '<div class="screen">' + head + '<div class="scroll home-scroll">' + store + clk + day + stats + warn +
@@ -1219,19 +1347,21 @@
 
   function screenHelp() {
     return '<div class="screen">' + topbar('Nasıl oynanır', { back: 'home' }) + '<div class="scroll tut">' +
-      '<h2>Günde iki oyun</h2>' +
-      '<p><b style="color:var(--text)">Klasik:</b> 8 sembolden oluşan 4’lü gizli kodu 6 tahminde bul. Semboller tekrar edebilir.</p>' +
+      '<h2>Günde üç oyun + Mini</h2>' +
+      '<p><b style="color:var(--text)">Klasik:</b> 10 sembolden oluşan 4’lü gizli kodu 6 tahminde bul. Semboller tekrar edebilir.</p>' +
       '<div class="leg-list">' +
       '<div class="li">' + tile(4, 2) + '<div><b>Yeşil:</b> doğru yerde.</div></div>' +
       '<div class="li">' + tile(0, 1) + '<div><b>Sarı:</b> kodda var, başka yerde.</div></div>' +
       '<div class="li">' + tile(1, 0) + '<div><b>Soluk:</b> kodda yok ya da o kadar tane yok.</div></div></div>' +
       '<div class="explain"><b>Renk körü dostu:</b> Her işaretin köşesinde şekil de var: <b>✓</b> doğru yer, <b>↔</b> yanlış yer, <b>✕</b> yok. Ayarlar’dan yüksek kontrast renklerini de açabilirsin.</div>' +
       '<div class="explain"><b>Tekrarlı semboller:</b> Önce doğru yerdekiler sayılır. Sonra soldan sağa, kodda kalan kopya sayısı kadar sembol sarı olur; fazlası soluk kalır.</div>' +
-      '<p class="mt16"><b style="color:var(--text)">Tersine:</b> Oyun sana 4 hazır tahmin ve işaretlerini verir. Hepsine uyan <b style="color:var(--text)">tek</b> kodu bul. 3 deneme hakkın var; yanlışta oyun, kodunun hangi ipucuyla çeliştiğini söyler.</p>' +
+      '<p class="mt16"><b style="color:var(--text)">Tersine:</b> Oyun sana 3 hazır ipucu ve işaretlerini verir (10 sembol, 4’lü kod). İpuçlarında bazı semboller hiç denenmemiştir, bu yüzden ipuçlarına uyan <b style="color:var(--text)">birden fazla</b> kod olabilir. Doğru kodu <b style="color:var(--text)">2 denemede</b> bul. Yanlış denemen Klasik gibi işaretlenir: her sembolün köşesinde doğru yer, yanlış yer ya da yok işareti çıkar. Bu işaretlere bakarak kalan denemeni seç.</p>' +
+      '<p class="mt16"><b style="color:var(--text)">Usta:</b> 8 sembolden oluşan 4’lü gizli kodu 8 tahminde bul. Semboller tekrar edebilir. Usta’da işaretler sembollerin üstünde değil, satırın sağında <b style="color:var(--text)">iki sayı</b> olarak verilir: <b style="color:var(--text)">ilk sayı</b> kaç sembolün doğru yerde olduğunu, <b style="color:var(--text)">ikinci sayı</b> kaç sembolün kodda olup yanlış yerde olduğunu söyler. Hangi sembolün doğru olduğunu söylemez; bunu tahminlerini karşılaştırarak sen bulursun.</p>' +
+      '<p class="mt16"><b style="color:var(--text)">Mini:</b> Isınma oyunu. 7 sembolden oluşan 3’lü kodu 5 tahminde bul. Her gün yeni bir Mini kodu gelir; ana sayfadaki <b style="color:var(--text)">Mini · tekrar oyna</b> düğmesi her zaman görünür.</p>' +
       '<p class="mt16"><b style="color:var(--text)">✎ Not aracı:</b> Not’a dokun, sonra sembollere bas: olabilir → yok ✕ → kesin ✓. Sadece senin için bir hatırlatmadır.</p>' +
       '<p class="mt16"><b style="color:var(--text)">İlk tahmin için ipucu:</b> 4 farklı sembolle başla. Hangi sembollerin kodda olduğunu en hızlı böyle öğrenirsin.</p>' +
       '<p class="mt16"><b style="color:var(--text)">Kaybedersen:</b> Kod hemen gösterilir ve son hamlede kaç olasılık kaldığı yazılır.</p>' +
-      '<p class="mt16"><b style="color:var(--text)">Seriler:</b> <b style="color:var(--text)">Oynama serisi</b>, Klasik ya da Tersine’den en az birini bitirdiğin ardışık günlerdir (kazansan da kaybetsen de artar; bir gün atlarsan sıfırlanır). <b style="color:var(--text)">Kazanma serisi</b> yalnızca çözdüğün günlerde artar; kaybedersen veya bir gün atlarsan sıfırlanır. Ana sayfadaki alev, oynama serisidir.</p>' +
+      '<p class="mt16"><b style="color:var(--text)">Seriler:</b> <b style="color:var(--text)">Oynama serisi</b>, Klasik, Tersine ya da Usta’dan en az birini bitirdiğin ardışık günlerdir (kazansan da kaybetsen de artar; bir gün atlarsan sıfırlanır). <b style="color:var(--text)">Kazanma serisi</b> yalnızca çözdüğün günlerde artar; kaybedersen veya bir gün atlarsan sıfırlanır. Ana sayfadaki alev, oynama serisidir.</p>' +
       '<button class="btn secondary mt20" data-a="replayTut">Öğreticiyi tekrar izle</button>' +
       '</div></div>';
   }
@@ -1239,7 +1369,7 @@
 
   /* ---------- İstatistikler (kayıttan türetilir; yeni veri saklamaz) ---------- */
   function statsData() {
-    var k = { n: 0, w: 0, dist: [0, 0, 0, 0, 0, 0], x: 0 }, t = { n: 0, w: 0, dist: [0, 0, 0], x: 0 };
+    var k = { n: 0, w: 0, dist: [0, 0, 0, 0, 0, 0], x: 0 }, t = { n: 0, w: 0, dist: [0, 0, 0], x: 0 }, u = { n: 0, w: 0, dist: [0, 0, 0, 0, 0, 0, 0, 0], x: 0 }, mn = { n: 0, w: 0 };
     Object.keys(S.days).sort().forEach(function (iso) {
       var d = S.days[iso];
       if (d.klasik && d.klasik.status !== 'playing') {
@@ -1248,9 +1378,13 @@
       if (d.tersine && d.tersine.status !== 'playing') {
         t.n++; if (d.tersine.status === 'won') { t.w++; var ti = Math.min(3, d.tersine.tries.length) - 1; if (ti >= 0) t.dist[ti]++; } else t.x++;
       }
+      if (d.usta && d.usta.status !== 'playing') {
+        u.n++; if (d.usta.status === 'won') { u.w++; var ui2 = Math.min(8, d.usta.guesses.length) - 1; if (ui2 >= 0) u.dist[ui2]++; } else u.x++;
+      }
+      if (d.mini && d.mini.status !== 'playing') { mn.n++; if (d.mini.status === 'won') mn.w++; }
     });
-    var tot = k.n + t.n, won = k.w + t.w, st = streaks();
-    return { k: k, t: t, tot: tot, pct: tot ? Math.round(100 * won / tot) : 0, st: st };
+    var tot = k.n + t.n + u.n, won = k.w + t.w + u.w, st = streaks();
+    return { k: k, t: t, u: u, mn: mn, ust: modeStreak('usta'), tot: tot, pct: tot ? Math.round(100 * won / tot) : 0, st: st };
   }
   function bars(dist, x, labels) {
     var max = Math.max.apply(null, dist.concat([x, 1]));
@@ -1264,7 +1398,7 @@
   function screenStats() {
     var d = statsData(), body;
     if (!d.st.played && !d.tot) {
-      body = '<div class="explain center" style="margin-top:8px"><b>Henüz oynadığın gün yok.</b><br>İlk Klasik ya da Tersine oyununu bitirdiğinde istatistiklerin burada görünür.</div>';
+      body = '<div class="explain center" style="margin-top:8px"><b>Henüz oynadığın gün yok.</b><br>İlk Klasik, Tersine ya da Usta oyununu bitirdiğinde istatistiklerin burada görünür.</div>';
     } else {
       body = '<div class="statgrid">' +
         '<div><b id="statPlayed">' + d.st.played + '</b><span>toplam oynanan</span></div><div><b id="statPct">%' + d.pct + '</b><span>çözme oranı</span></div></div>' +
@@ -1274,7 +1408,11 @@
         '<div class="statgrid"><div><b id="winStreak">' + d.st.win + '</b><span>şimdiki</span></div><div><b id="maxWinStreak">' + d.st.maxWin + '</b><span>en uzun</span></div></div>' +
         '<h3 class="h sect">Klasik · kaç tahminde çözdün</h3>' + (d.k.n ? bars(d.k.dist, d.k.x, ['1', '2', '3', '4', '5', '6']) : '<p class="small dim">Henüz Klasik bitirmedin.</p>') +
         '<h3 class="h sect">Tersine · kaçıncı denemede buldun</h3>' + (d.t.n ? bars(d.t.dist, d.t.x, ['1', '2', '3']) : '<p class="small dim">Henüz Tersine bitirmedin.</p>') +
-        '<p class="small dim center mt16">Mini ısınma oyunu istatistiklere dahil değildir. Oynama serisi kazansa da kaybetse de artar; kazanma serisi yalnızca çözdüğün günlerde artar. Bir gün atlarsan ikisi de sıfırlanır. Toplam oynanan sıfırlanmaz.</p>';
+        '<h3 class="h sect">Usta · kaç tahminde çözdün</h3>' + (d.u.n ? bars(d.u.dist, d.u.x, ['1', '2', '3', '4', '5', '6', '7', '8']) : '<p class="small dim">Henüz Usta bitirmedin.</p>') +
+        '<h3 class="h sect">Usta serisi</h3>' +
+        '<div class="statgrid"><div><b id="ustaPlay">' + d.ust.play + '</b><span>oynama serisi</span></div><div><b id="ustaWin">' + d.ust.win + '</b><span>kazanma serisi</span></div><div><b id="ustaMaxPlay">' + d.ust.maxPlay + '</b><span>en uzun oynama</span></div><div><b id="ustaMaxWin">' + d.ust.maxWin + '</b><span>en uzun kazanma</span></div></div>' +
+        '<p class="small dim center mt8">Mini (günlük ısınma): ' + d.mn.n + ' oyun, ' + d.mn.w + ' çözüldü. Genel toplama ve seriye dahil değildir.</p>' +
+        '<p class="small dim center mt16">Mini ısınma oyunu genel toplama ve seriye dahil değildir.</p>' + ' Oynama serisi kazansa da kaybetse de artar; kazanma serisi yalnızca çözdüğün günlerde artar. Bir gün atlarsan ikisi de sıfırlanır. Toplam oynanan sıfırlanmaz.</p>';
     }
     return '<div class="screen">' + topbar('İstatistikler', { back: 'home' }) + '<div class="scroll">' + body + '</div></div>';
   }
@@ -1319,6 +1457,7 @@
     if (route.name === 'result') mountCardPreview(route.ctx);
     fitBoard();
     fitHomeScroll();
+    rememberScreen();
   }
   function fitBoard() {
     var bw = $('#bw'), board = $('#board'); if (!bw || !board) return;
@@ -1334,6 +1473,22 @@
 
   /* ---------- Eylemler ---------- */
   function setMsg(m, type) { ui.msg = m; ui.msgType = type || ''; }
+  /** Gönderilmemiş yazılan tahmin kayda yazılır; sayfa yenilenince geri gelir. */
+  function saveDraft() {
+    if (route.name !== 'game' || !route.ctx) return;
+    var rec = gameRec(route.ctx, true);
+    if (!rec || rec.status !== 'playing') return;
+    rec.draft = ui.current.map(function (x) { return x == null ? null : x; });
+    rec.draftNote = ui.noteMode ? 1 : 0;
+    save();
+  }
+  var RESUME_KEY = 'kodgunu.v2.ekran';
+  function rememberScreen() {
+    try {
+      if (route.name === 'game' && route.ctx) sessionStorage.setItem(RESUME_KEY, JSON.stringify({ name: 'game', ctx: route.ctx }));
+      else sessionStorage.removeItem(RESUME_KEY);
+    } catch (e) { /* yoksay */ }
+  }
   function addSymbol(i) {
     var ctx = route.ctx, spec = specFor(ctx), rec = gameRec(ctx, true);
     if (rec.status !== 'playing') return;
@@ -1346,11 +1501,11 @@
     }
     var pos = ui.current.indexOf(null);
     if (pos < 0) return;
-    ui.current[pos] = i; setMsg(''); ui.badClues = []; render();
+    ui.current[pos] = i; setMsg(''); ui.badClues = []; saveDraft(); render();
   }
   function delSymbol() {
     for (var i = ui.current.length - 1; i >= 0; i--) if (ui.current[i] != null) { ui.current[i] = null; break; }
-    setMsg(''); render();
+    setMsg(''); saveDraft(); render();
   }
   function shakeBoard() { var b = $('#board'); if (b) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); } }
   function submit() {
@@ -1362,7 +1517,20 @@
       if (rec.tries.some(function (t) { return sameCode(t.code, guess); })) { setMsg('Bu kodu zaten denedin.', 'err'); render(); shakeBoard(); fx('nope'); return; }
       var bad = C.contradictions(guess, spec.clues);
       var ok = sameCode(guess, spec.solution);
+      if (!spec.legacy) {
+        rec.tries.push({ code: guess, bad: bad });
+        rec.draft = [];
+        ui.current = []; ui.reveal = rec.tries.length - 1; ui.badClues = [];
+        var tm = C.feedback(spec.solution, guess);
+        if (ok) { rec.status = 'won'; setMsg('Doğru kod!', 'ok'); }
+        else if (rec.tries.length >= spec.maxTries) { rec.status = 'lost'; setMsg('Bu kod doğru değil.', 'err'); }
+        else setMsg('Bu kod doğru değil. İşaretlere bak. Kalan deneme: ' + (spec.maxTries - rec.tries.length) + '.', 'err');
+        revealFx(tm, ok ? 'win' : rec.status === 'lost' ? 'lose' : 'bad', tm.filter(function (x) { return x === C.OK; }).length);
+        finishCommon(ctx, rec);
+        return;
+      }
       rec.tries.push({ code: guess, bad: bad });
+      rec.draft = [];
       ui.current = [];
       if (ok) { rec.status = 'won'; setMsg('Doğru kod!', 'ok'); }
       else {
@@ -1377,6 +1545,7 @@
     }
     if (rec.guesses.some(function (g) { return sameCode(g, guess); })) { setMsg('Bu tahmini zaten yaptın.', 'err'); render(); shakeBoard(); fx('nope'); return; }
     rec.guesses.push(guess); S.seenPlayHint = true;
+    rec.draft = [];
     ui.current = []; ui.reveal = rec.guesses.length - 1; setMsg('');
     var m = C.feedback(spec.secret, guess);
     if (C.isWin(m)) rec.status = 'won';
@@ -1442,7 +1611,7 @@
       case 'tutSkip': S.tutorial = 'skipped'; save(); afterTutorial(); break;
       case 'replayTut': resetTut(); go('tutorial', { replay: true }); break;
       case 'key': addSymbol(+el.dataset.i); break;
-      case 'slot': { var k = +el.dataset.i; if (ui.current[k] != null) { ui.current[k] = null; render(); } break; }
+      case 'slot': { var k = +el.dataset.i; if (ui.current[k] != null) { ui.current[k] = null; saveDraft(); render(); } break; }
       case 'del': delSymbol(); break;
       case 'submit': submit(); break;
       case 'noteMode': ui.noteMode = !ui.noteMode; render(); break;
@@ -1464,7 +1633,7 @@
       case 'toggleSound': S.sound = !S.sound; save(); render(); if (S.sound) Sfx.play('ok'); break;
       case 'toggleHaptics': S.haptics = !S.haptics; save(); render(); if (S.haptics) buzz('ok'); break;
       case 'saveCard': saveCard(route.ctx); break;
-      case 'playMini': go('game', { ctx: { mode: 'mini' } }); break;
+      case 'playMini': { var mc = todayCtx('mini'), mr = gameRec(mc); if (mr && mr.status !== 'playing') go('result', { ctx: mc }); else go('game', { ctx: mc }); break; }
       case 'closeModal': closeModal(); break;
     }
   }

@@ -9,7 +9,7 @@
   --mark-ok: #2EE9C2; --mark-ok-bg: rgba(46,233,194,.18);
   --mark-mid: #FFC44D; --mark-mid-bg: rgba(255,196,77,.16);
   --mark-no: rgba(243,247,246,.22);
-  --c0: #FF6B7A; --c1: #4BA3FF; --c2: #FFC44D; --c3: #B794F6; --c4: #3DDC97; --c5: #FF8B3D; --c6: #FF7AC8; --c7: #5ED3F3;
+  --c0: #C3E04A; --c1: #4BA3FF; --c2: #FFC44D; --c3: #B794F6; --c4: #E8323C; --c5: #FF8B3D; --c6: #FF7AC8; --c7: #5ED3F3;
   --tile: 56px; --key: 48px;
   --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -127,8 +127,8 @@ p { line-height: 1.5; }
 .keys { display: grid; gap: 7px; margin-bottom: 9px; }
 .key { height: var(--key); border-radius: 13px; display: grid; place-items: center; position: relative; border: 1px solid rgba(255,255,255,.06); background: var(--card-2); }
 .key .sym { width: 24px; height: 24px; }
-.key.k0 { background: rgba(255,107,122,.13); } .key.k1 { background: rgba(75,163,255,.13); } .key.k2 { background: rgba(255,196,77,.13); }
-.key.k3 { background: rgba(183,148,246,.13); } .key.k4 { background: rgba(61,220,151,.13); } .key.k5 { background: rgba(255,139,61,.13); }
+.key.k0 { background: rgba(195,224,74,.13); } .key.k1 { background: rgba(75,163,255,.13); } .key.k2 { background: rgba(255,196,77,.13); }
+.key.k3 { background: rgba(183,148,246,.13); } .key.k4 { background: rgba(232,50,60,.16); } .key.k5 { background: rgba(255,139,61,.13); }
 .key.k6 { background: rgba(255,122,200,.13); } .key.k7 { background: rgba(94,211,243,.13); }
 .key.n-yok { opacity: .38; }
 .key.n-yok::after { content: ""; position: absolute; left: 18%; right: 18%; top: 50%; height: 2px; background: var(--text); transform: rotate(-35deg); border-radius: 2px; opacity: .8; }
@@ -478,3 +478,34 @@ button.logo-btn { cursor: pointer; padding: 0; border: 0; font: inherit; positio
   .share-app { font-size: 14px; }
   .wd span { font-size: 9.5px; }
 }
+
+/* ===== KomboLock v2.0.0 (A aşaması: yeni kurallar) ===== */
+.s8 { fill: var(--c8); } .s9 { fill: var(--c9); }
+:root { --c8: #3DDC97; --c9: #F3F7F6; }
+.key.k8 { background: rgba(61,220,151,.13); } .key.k9 { background: rgba(243,247,246,.13); }
+/* Mini düğmesi: kalıcı, belirgin */
+.minibtn { display: flex; align-items: center; gap: 10px; width: 100%; margin: 12px 0 0; padding: 12px 16px; min-height: 56px; border-radius: 16px;
+  border: 1.5px solid rgba(46,233,194,.55); background: rgba(46,233,194,.10); color: var(--text); text-align: left; }
+.minibtn .mb-t { font-weight: 800; font-size: 16px; color: var(--accent); flex: 0 0 auto; }
+.minibtn .mb-s { font-size: 13px; color: var(--text-muted); flex: 1 1 auto; text-align: right; }
+.minibtn .mb-go { font-size: 22px; color: var(--accent); line-height: 1; }
+/* Usta: sayılı geri bildirim */
+.board.uboard .brow, .brow.urow { align-items: center; }
+.cnt { display: inline-flex; gap: 6px; align-items: center; margin-left: 6px; min-width: 84px; }
+.cnt.empty { visibility: hidden; }
+.cnt-i { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px 0 6px; border-radius: 15px; background: rgba(255,255,255,.05); font-weight: 800; font-size: 16px; }
+.cnt-i i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.cnt-i.c2 i, .legend .ci.c2 { background: var(--mark-ok); }
+.cnt-i.c1 i, .legend .ci.c1 { background: var(--mark-mid); border-radius: 3px; }
+.cnt-i.c2 b { color: var(--mark-ok); } .cnt-i.c1 b { color: var(--mark-mid); }
+.legend .ci { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend.ulegend { gap: 8px 14px; flex-wrap: wrap; }
+.tile.plain { background: var(--card-2); border: 1px solid rgba(255,255,255,.08); }
+/* Tersine v2: ipuçları ve denemeler; işaretler büyük ve taşmadan */
+.board.tboard .brow { gap: 12px; }
+.board.tboard .tlabel { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin: 4px 0 2px; text-align: center; }
+.board.tboard .rn { width: 22px; flex: 0 0 22px; text-align: center; font-size: 13px; }
+.board.tboard .tile.m2::after, .board.tboard .tile.m1::after, .board.tboard .tile.m0::after { width: max(18px, calc(var(--tile) * .44)); height: max(18px, calc(var(--tile) * .44)); top: -7px; right: -7px; }
+.board.tboard .brow + .tlabel { margin-top: 8px; }
+/* Alt düğme: sistem gezinme alanından uzak */
+.dock { padding-bottom: 14px; }
