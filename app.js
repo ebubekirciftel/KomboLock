@@ -41,17 +41,34 @@
     return '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>' + d + '</defs></svg>';
   }
   function sym(i) {
+    i = vs(i);
     var P = SYM_PATHS[i];
     return '<svg class="sym s' + i + '" viewBox="0 0 24 24" aria-hidden="true"><g class="sh" transform="translate(0 1)" fill="#000" fill-opacity=".34">' + P + '</g><g fill="url(#kg' + i + ') ' + TOKEN_COLORS[i] + '" fill-rule="evenodd">' + P +
       '</g><g fill="url(#kgl)">' + P + '</g><g fill="none" stroke="url(#kgr)" stroke-width=".8">' + P + '</g></svg>';
   }
   if (document.body) document.body.insertAdjacentHTML('afterbegin', tokenDefs());
+  /* v200a5 KURAL: her modda klavyenin son iki tuşu (sağ alt ikili) beyaz hilal, sonra kırmızı yıldız.
+   * Bulmaca numaraları değişmez; yalnızca çizim/ad değişir. Her mod için: map = bulmaca numarası → gösterilen sembol, order = tuşların gösterim sırası (bulmaca numaralarıyla).
+   * Yeni mod eklenince buraya bir satır eklenir; kural kendiliğinden uygulanır. */
+  var SYM_VIEW = {
+    klasik:  { map: {}, order: [0, 1, 2, 3, 8, 5, 6, 7, 9, 4] },
+    tersine: { map: {}, order: [0, 1, 2, 3, 8, 5, 6, 7, 9, 4] },
+    mini:    { map: { 5: 9 }, order: [0, 1, 2, 3, 6, 5, 4] },   // Mini 5 (altıgen) → hilal
+    usta:    { map: { 7: 9 }, order: [0, 1, 2, 3, 5, 6, 7, 4] },   // Usta 7 (artı) → hilal
+    klasikLegacy:  { map: { 7: 9 }, order: [0, 1, 2, 3, 5, 6, 7, 4] }, // eski kural 8 sembol
+    tersineLegacy: { map: { 5: 9 }, order: [0, 1, 2, 3, 5, 4] },    // eski kural 6 sembol
+    miniLegacy:    { map: { 3: 9 }, order: [0, 1, 2, 3, 4] }            // eski kural Mini: 3 (baklava) → hilal; sıra daire, kare, üçgen, hilal, yıldız
+  };
+  var VIEW = null; // o an çizilen ekranın mod görünümü
+  function viewKey(ctx, spec) { return ctx.mode + (spec && spec.legacy ? 'Legacy' : ''); }
+  function setView(ctx, spec) { VIEW = ctx ? (SYM_VIEW[viewKey(ctx, spec)] || null) : null; }
+  function vs(i) { return VIEW && VIEW.map[i] != null ? VIEW.map[i] : i; }
   function tile(symIdx, mark, extra) {
     var cls = 'tile';
     if (symIdx != null) cls += ' filled';
     if (mark != null) cls += ' m' + mark;
     if (extra) cls += ' ' + extra;
-    var label = symIdx != null ? SYM_NAMES[symIdx] + (mark != null ? ', ' + MARK_NAMES[mark] : '') : 'boş';
+    var label = symIdx != null ? SYM_NAMES[vs(symIdx)] + (mark != null ? ', ' + MARK_NAMES[mark] : '') : 'boş';
     return '<div class="' + cls + '" role="img" aria-label="' + label + '">' + (symIdx != null ? sym(symIdx) : '') + '</div>';
   }
   var ICON = {
@@ -775,7 +792,7 @@
       g.lineWidth = s * .03; g.strokeStyle = 'rgba(243,247,246,.14)'; g.setLineDash([s * .1, s * .09]); rr(g, x + 2, y + 2, s - 4, s - 4, s * .22); g.stroke();
     }
     g.restore();
-    if (CARD_SHOW_SYMBOLS && sy != null) { g.save(); drawSym(g, sy, cx, cy, s * .52, mark === 0 ? 'rgba(255,255,255,.35)' : SYM_COLORS[sy]); g.restore(); }
+    if (CARD_SHOW_SYMBOLS && sy != null) { g.save(); drawSym(g, vs(sy), cx, cy, s * .52, mark === 0 ? 'rgba(255,255,255,.35)' : SYM_COLORS[vs(sy)]); g.restore(); }
     if (mark === 2 || mark === 1 || mark === 0 || mark === 'bad') drawBadge(g, cx, cy, s * .27, mark);
   }
   /** Gün plakası (kart): fırçalı metal hap + perçinler + nane numara. CSS .plate ile aynı görünüm. */
@@ -836,6 +853,7 @@
   }
   /** Kartı canvas'a çizer (1080×1350). */
   function drawCard(ctx) {
+    setView(ctx, specFor(ctx)); // v200a5: kart, sonuç ekranı dışında üretilse de mod görünümünü kullansın
     var d = cardData(ctx), cv = document.createElement('canvas'); cv.width = CARD_W; cv.height = CARD_H; var g = cv.getContext('2d');
     var accent = '#2EE9C2', H = 'Outfit, -apple-system, "Segoe UI", Roboto, sans-serif';
     g.fillStyle = '#070B0C'; g.fillRect(0, 0, CARD_W, CARD_H);
@@ -1114,13 +1132,13 @@
   function keysHTML(spec, rec, disabled) {
     var cols = spec.symbols >= 9 ? 5 : spec.symbols === 8 ? 4 : spec.symbols;
     var html = '<div class="keys' + (ui.noteMode ? ' notemode' : '') + '" style="grid-template-columns:repeat(' + cols + ',1fr)">';
-    var order = []; for (var j = 0; j < spec.symbols; j++) order.push(j);
-    if (spec.symbols === 10) order = [0, 1, 2, 3, 8, 5, 6, 7, 9, 4]; // v200a2: 10 sembollü klavyede beşgen yıldızın yerine, hilal ve yıldız en sonda
+    var order = VIEW && VIEW.order && VIEW.order.length === spec.symbols ? VIEW.order : null;
+    if (!order) { order = []; for (var j = 0; j < spec.symbols; j++) order.push(j); }
     for (var oi = 0; oi < order.length; oi++) {
       var i = order[oi];
       var n = (rec.notes && rec.notes[i]) || 'olabilir';
       var badge = n === 'kesin' ? '<span class="badge kesin">✓</span>' : n === 'yok' ? '<span class="badge yok">✕</span>' : '';
-      html += '<button class="key k' + i + ' n-' + n + '" data-a="key" data-i="' + i + '" ' + (disabled ? 'disabled' : '') + ' aria-label="' + SYM_NAMES[i] + (n !== 'olabilir' ? ' (not: ' + n + ')' : '') + '">' + sym(i) + badge + '</button>';
+      html += '<button class="key k' + vs(i) + ' n-' + n + '" data-a="key" data-i="' + i + '" ' + (disabled ? 'disabled' : '') + ' aria-label="' + SYM_NAMES[vs(i)] + (n !== 'olabilir' ? ' (not: ' + n + ')' : '') + '">' + sym(i) + badge + '</button>';
     }
     return html + '</div>';
   }
@@ -1439,6 +1457,8 @@
   function render() {
     if (!app) return;
     document.body.classList.toggle('hc', !!S.hc);
+    VIEW = null;
+    if ((route.name === 'game' || route.name === 'result') && route.ctx) setView(route.ctx, specFor(route.ctx));
     var html;
     switch (route.name) {
       case 'gate': html = screenGate(); break;
