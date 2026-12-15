@@ -32,7 +32,7 @@
   function $(s, r) { return (r || document).querySelector(s); }
   /* Parlak "jeton" görünümü (Kasa B ikonuyla uyumlu): alt gölge + dikey degrade + üst parlama + ince kenar. Hepsi SVG (resim yok);
    * degradeler sayfada bir kez tanımlanır (#kg0..7, #kgl, #kgr). Renk ve şekiller aynı, yalnızca hacim eklenir. */
-  var TOKEN_COLORS = ['#C3E04A', '#4BA3FF', '#FFC44D', '#B794F6', '#E8323C', '#FF8B3D', '#FF7AC8', '#5ED3F3', '#3DDC97', '#F3F7F6']; // v200a2: daire fıstık, yıldız kırmızı, beşgen yeşil, hilal beyaz
+  var TOKEN_COLORS = ['#D2EE6A', '#2F7FE8', '#F5B731', '#C9AEFA', '#E8323C', '#FF8B3D', '#FF7AC8', '#86E3F8', '#2FB57C', '#F3F7F6']; // v2.1.1: renk körlüğü için açıklık/doygunluk ayarı (daire, kare, üçgen, baklava, artı, beşgen); yıldız kırmızı, hilal beyaz aynı // v200a2: daire fıstık, yıldız kırmızı, beşgen yeşil, hilal beyaz
   function mixHex(h, t, to) { var n = parseInt(h.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; function m(c) { return Math.round(c + (to - c) * t); } return '#' + [m(r), m(g), m(b)].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
   function tokenDefs() {
     var d = TOKEN_COLORS.map(function (c, i) { return '<linearGradient id="kg' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + mixHex(c, .34, 255) + '"/><stop offset=".48" stop-color="' + c + '"/><stop offset="1" stop-color="' + mixHex(c, .3, 0) + '"/></linearGradient>'; }).join('');
@@ -249,7 +249,7 @@
   var memoryStore = null, storageOK = true;
   function freshState() {
     return { v: 1, created: todayISO(), addedAck: false, standalone: false, tutorial: null, tutorialScore: null,
-      mini: null, days: {}, opened: {}, shares: 0, sharedGames: {}, hc: false, sound: true, haptics: true, maxDay: 0, seenNoteHint: false, seenPlayHint: false, lastSeenYakinda: 0 };
+      mini: null, days: {}, opened: {}, shares: 0, sharedGames: {}, hc: false, theme: 'normal', sound: true, haptics: true, maxDay: 0, seenNoteHint: false, seenPlayHint: false, lastSeenYakinda: 0 };
   }
   function parseState(raw) {
     try { var s = raw ? JSON.parse(raw) : null; return s && s.v === 1 ? s : null; } catch (e) { return null; }
@@ -748,11 +748,20 @@
     var p = new Path2D(SYM_CANVAS[i]); g.save(); g.translate(cx - size / 2, cy - size / 2); g.scale(size / 24, size / 24); g.fillStyle = color; g.fill(p, 'evenodd'); g.restore();
   }
   /** Parlak jeton rozeti (uygulamadaki köşe rozetleriyle aynı dil): renk + şekil birlikte. kind: 2 ✓ nane · 1 ↔ kehribar · 0 ✕ gri · 'bad' ✕ kırmızı */
+  /* v2.1.1: paylaşım kartı aktif temanın renkleriyle çizilir (Normal · Gece · Siyah; Telefonla aynı → o anki tema) */
+  var CP = null;
+  function cardPalette() {
+    var t = themeNow();
+    if (t === 'night') return { bg: '#1A1214', card: '#2A1F21', accent: '#E8A060', a: '232,160,96', text: '#EADCCB', t: '234,220,203', ok: '#6FCDB0', mid: '#E6CB5C', m: '230,203,92',
+      k2: ['#A6E3CF', '#6FCDB0', '#4FAE92', '#0E2A20'], k1: ['#F2DD8E', '#E6CB5C', '#C2A73B', '#3A2C00'], k0: ['#6E5F5F', '#584A4B', '#463A3B', '#EADCCB'] };
+    return { bg: t === 'siyah' ? '#000000' : '#070B0C', card: t === 'siyah' ? '#0E1313' : '#121A1C', accent: '#2EE9C2', a: '46,233,194', text: '#F3F7F6', t: '243,247,246', ok: '#2EE9C2', mid: '#FFC44D', m: '255,196,77',
+      k2: ['#8BF8E1', '#2EE9C2', '#11B696', '#04221B'], k1: ['#FFE39A', '#FFC44D', '#DD9410', '#3A2600'], k0: ['#6B787B', '#4B5659', '#2C3538', '#F3F7F6'] };
+  }
   function drawBadge(g, cx, cy, r, kind) {
     var hc = S.hc, P = {
-      2: hc ? ['#FFC77A', '#FF9F1C', '#D27A00', '#04221B'] : ['#8BF8E1', '#2EE9C2', '#11B696', '#04221B'],
-      1: hc ? ['#9AD2FF', '#3FA7FF', '#1D78CC', '#06223A'] : ['#FFE39A', '#FFC44D', '#DD9410', '#3A2600'],
-      0: ['#6B787B', '#4B5659', '#2C3538', '#F3F7F6'],
+      2: hc ? ['#FFC77A', '#FF9F1C', '#D27A00', '#04221B'] : CP.k2,
+      1: hc ? ['#9AD2FF', '#3FA7FF', '#1D78CC', '#06223A'] : CP.k1,
+      0: CP.k0,
       bad: ['#FF9AA5', '#FF6B7A', '#D14457', '#3A0A12']
     }[kind];
     g.save();
@@ -774,22 +783,22 @@
   /** Karo (sonuç kartı, sembolsüz = bilgi sızdırmaz): 2 doğru yer = ince nane halka + parıltı · 1 yanlış yer = kesik kehribar çerçeve · 0 yok = soluk.
    * Ortada uygulamadakiyle aynı parlak rozet (renk + ✓ ↔ ✕ şekli). */
   function drawMarkTile(g, x, y, s, mark, sy) {
-    var hc = S.hc, ok = hc ? '#FF9F1C' : '#2EE9C2', mid = hc ? '#3FA7FF' : '#FFC44D', cx = x + s / 2, cy = y + s / 2;
+    var hc = S.hc, ok = hc ? '#FF9F1C' : CP.ok, mid = hc ? '#3FA7FF' : CP.mid, cx = x + s / 2, cy = y + s / 2;
     g.save();
     if (mark === 2) {
-      g.shadowColor = hc ? 'rgba(255,159,28,.5)' : 'rgba(46,233,194,.5)'; g.shadowBlur = s * .14;
-      rr(g, x, y, s, s, s * .24); g.fillStyle = hc ? 'rgba(255,159,28,.2)' : 'rgba(46,233,194,.16)'; g.fill(); g.shadowColor = 'transparent';
+      g.shadowColor = hc ? 'rgba(255,159,28,.5)' : 'rgba(' + CP.a + ',.5)'; g.shadowBlur = s * .14;
+      rr(g, x, y, s, s, s * .24); g.fillStyle = hc ? 'rgba(255,159,28,.2)' : 'rgba(' + CP.a + ',.16)'; g.fill(); g.shadowColor = 'transparent';
       g.lineWidth = s * .03; g.strokeStyle = ok; rr(g, x + s * .02, y + s * .02, s * .96, s * .96, s * .22); g.stroke();
     } else if (mark === 1) {
-      rr(g, x, y, s, s, s * .24); g.fillStyle = hc ? 'rgba(63,167,255,.2)' : 'rgba(255,196,77,.16)'; g.fill();
+      rr(g, x, y, s, s, s * .24); g.fillStyle = hc ? 'rgba(63,167,255,.2)' : 'rgba(' + CP.m + ',.16)'; g.fill();
       g.lineWidth = s * .045; g.strokeStyle = mid; g.setLineDash([s * .17, s * .1]); g.lineCap = 'round'; rr(g, x + s * .03, y + s * .03, s * .94, s * .94, s * .22); g.stroke(); g.setLineDash([]);
     } else if (mark === 0) {
-      rr(g, x, y, s, s, s * .24); g.fillStyle = 'rgba(243,247,246,.03)'; g.fill();
-      g.lineWidth = s * .025; g.strokeStyle = 'rgba(243,247,246,.2)'; rr(g, x + 2, y + 2, s - 4, s - 4, s * .22); g.stroke();
+      rr(g, x, y, s, s, s * .24); g.fillStyle = 'rgba(' + CP.t + ',.03)'; g.fill();
+      g.lineWidth = s * .025; g.strokeStyle = 'rgba(' + CP.t + ',.2)'; rr(g, x + 2, y + 2, s - 4, s - 4, s * .22); g.stroke();
     } else if (mark === 'bad') { // Tersine: yanlış deneme
       rr(g, x, y, s, s, s * .24); g.fillStyle = 'rgba(255,107,122,.16)'; g.fill(); g.lineWidth = s * .04; g.strokeStyle = '#FF6B7A'; rr(g, x + 3, y + 3, s - 6, s - 6, s * .22); g.stroke();
     } else { // boş
-      g.lineWidth = s * .03; g.strokeStyle = 'rgba(243,247,246,.14)'; g.setLineDash([s * .1, s * .09]); rr(g, x + 2, y + 2, s - 4, s - 4, s * .22); g.stroke();
+      g.lineWidth = s * .03; g.strokeStyle = 'rgba(' + CP.t + ',.14)'; g.setLineDash([s * .1, s * .09]); rr(g, x + 2, y + 2, s - 4, s - 4, s * .22); g.stroke();
     }
     g.restore();
     if (CARD_SHOW_SYMBOLS && sy != null) { g.save(); drawSym(g, vs(sy), cx, cy, s * .52, mark === 0 ? 'rgba(255,255,255,.35)' : SYM_COLORS[vs(sy)]); g.restore(); }
@@ -806,7 +815,7 @@
     g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.18)'; rr(g, x + 1, y + 1, w - 2, h - 2, h / 2 - 1); g.stroke();
     g.strokeStyle = 'rgba(0,0,0,.5)'; rr(g, x, y + 1, w, h - 1, h / 2); g.stroke();
     [x + h * .27, x + w - h * .27].forEach(function (cx) { var cy = y + h / 2, r = h * .075, rg = g.createRadialGradient(cx - r * .3, cy - r * .3, 0, cx, cy, r * 1.3); rg.addColorStop(0, '#9AA8AB'); rg.addColorStop(1, '#3D494C'); g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); });
-    g.fillStyle = '#2EE9C2'; g.shadowColor = 'rgba(46,233,194,.45)'; g.shadowBlur = h * .18; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(text, x + w / 2, y + h * .68);
+    g.fillStyle = CP.ok; g.shadowColor = 'rgba(' + CP.a + ',.45)'; g.shadowBlur = h * .18; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(text, x + w / 2, y + h * .68);
     g.restore(); return w;
   }
   function drawWordmark(g, x, y, h) {
@@ -855,29 +864,29 @@
   function drawCard(ctx) {
     setView(ctx, specFor(ctx)); // v200a5: kart, sonuç ekranı dışında üretilse de mod görünümünü kullansın
     var d = cardData(ctx), cv = document.createElement('canvas'); cv.width = CARD_W; cv.height = CARD_H; var g = cv.getContext('2d');
-    var accent = '#2EE9C2', H = 'Outfit, -apple-system, "Segoe UI", Roboto, sans-serif';
-    g.fillStyle = '#070B0C'; g.fillRect(0, 0, CARD_W, CARD_H);
-    var gl = g.createRadialGradient(CARD_W / 2, -80, 40, CARD_W / 2, -80, 900); gl.addColorStop(0, 'rgba(46,233,194,.30)'); gl.addColorStop(1, 'rgba(46,233,194,0)'); g.fillStyle = gl; g.fillRect(0, 0, CARD_W, CARD_H);
-    var gl2 = g.createRadialGradient(CARD_W / 2, CARD_H + 100, 40, CARD_W / 2, CARD_H + 100, 800); gl2.addColorStop(0, d.won ? 'rgba(46,233,194,.14)' : 'rgba(255,107,122,.10)'); gl2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl2; g.fillRect(0, 0, CARD_W, CARD_H);
+    CP = cardPalette(); var accent = CP.accent, H = 'Outfit, -apple-system, "Segoe UI", Roboto, sans-serif';
+    g.fillStyle = CP.bg; g.fillRect(0, 0, CARD_W, CARD_H); // v2.1.0: parıltı sadeleşti
+    var gl = g.createRadialGradient(CARD_W / 2, -80, 40, CARD_W / 2, -80, 900); gl.addColorStop(0, 'rgba(' + CP.a + ',.07)'); gl.addColorStop(1, 'rgba(' + CP.a + ',0)'); g.fillStyle = gl; g.fillRect(0, 0, CARD_W, CARD_H);
+    var gl2 = g.createRadialGradient(CARD_W / 2, CARD_H + 100, 40, CARD_W / 2, CARD_H + 100, 800); gl2.addColorStop(0, d.won ? 'rgba(' + CP.a + ',.05)' : 'rgba(255,107,122,.05)'); gl2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl2; g.fillRect(0, 0, CARD_W, CARD_H);
     // çerçeve
-    g.lineWidth = 3; g.strokeStyle = 'rgba(243,247,246,.1)'; rr(g, 30, 30, CARD_W - 60, CARD_H - 60, 56); g.stroke();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(' + CP.t + ',.1)'; rr(g, 30, 30, CARD_W - 60, CARD_H - 60, 56); g.stroke();
     // BRAND: logo + sözcük logosu (simge CSS .logo'dan yüklenir; sözcük logosu WM_PATHS ile çizilir)
     g.save(); rr(g, 86, 60, 124, 124, 30); g.clip();
-    if (cardLogo) g.drawImage(cardLogo, 86, 60, 124, 124); else { g.fillStyle = '#121A1C'; g.fillRect(86, 60, 124, 124); }
-    g.restore(); g.lineWidth = 2; g.strokeStyle = 'rgba(243,247,246,.14)'; rr(g, 86, 60, 124, 124, 30); g.stroke();
+    if (cardLogo) g.drawImage(cardLogo, 86, 60, 124, 124); else { g.fillStyle = CP.card; g.fillRect(86, 60, 124, 124); }
+    g.restore(); g.lineWidth = 2; g.strokeStyle = 'rgba(' + CP.t + ',.14)'; rr(g, 86, 60, 124, 124, 30); g.stroke();
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     if (APP === 'KomboLock') drawWordmark(g, 238, 78, 66);
     if (d.num) drawPlate(g, 238 + (APP === 'KomboLock' ? 66 / WM.h * WM.w : 0) + 28, 74, 74, '#' + d.num, H);
-    else { g.fillStyle = '#F3F7F6'; g.font = '700 74px ' + H; g.fillText(APP, 238, 140); }
-    g.fillStyle = 'rgba(243,247,246,.6)'; g.font = '500 32px ' + H; g.fillText('Günlük kod kırma', 240, 178);
+    else { g.fillStyle = CP.text; g.font = '700 74px ' + H; g.fillText(APP, 238, 140); }
+    g.fillStyle = 'rgba(' + CP.t + ',.6)'; g.font = '500 32px ' + H; g.fillText('Günlük kod kırma', 240, 178);
     // mod etiketi + tarih
     g.textAlign = 'center'; g.font = '700 38px ' + H; var tw = g.measureText(d.modeLabel).width + 70;
-    rr(g, CARD_W / 2 - tw / 2, 240, tw, 72, 36); g.fillStyle = 'rgba(46,233,194,.14)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(46,233,194,.4)'; g.stroke();
+    rr(g, CARD_W / 2 - tw / 2, 240, tw, 72, 36); g.fillStyle = 'rgba(' + CP.a + ',.14)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(' + CP.a + ',.4)'; g.stroke();
     g.fillStyle = accent; g.fillText(d.modeLabel, CARD_W / 2, 290);
-    if (d.date) { g.fillStyle = 'rgba(243,247,246,.5)'; g.font = '500 32px ' + H; g.fillText(d.date, CARD_W / 2, 350); }
+    if (d.date) { g.fillStyle = 'rgba(' + CP.t + ',.5)'; g.font = '500 32px ' + H; g.fillText(d.date, CARD_W / 2, 350); }
     // başlık + skor
-    g.fillStyle = d.won ? accent : '#F3F7F6'; g.font = '700 100px ' + H; g.fillText(d.title, CARD_W / 2, 462);
-    g.fillStyle = d.won ? '#F3F7F6' : 'rgba(243,247,246,.6)'; g.font = '600 52px ' + H; g.fillText(d.sub, CARD_W / 2, 528);
+    g.fillStyle = d.won ? accent : CP.text; g.font = '700 100px ' + H; g.fillText(d.title, CARD_W / 2, 462);
+    g.fillStyle = d.won ? CP.text : 'rgba(' + CP.t + ',.6)'; g.font = '600 52px ' + H; g.fillText(d.sub, CARD_W / 2, 528);
     // tahmin ızgarası (ortalı; dolu satırlar)
     var rows = d.rows.length, shown = d.mode === 'tersine' && d.legacy ? d.totalRows : rows, AV = 610;
     var ts = Math.min(136, Math.floor(AV / (shown + (shown - 1) * .14))), gap = Math.round(ts * .14), gw = d.slots * ts + (d.slots - 1) * gap;
@@ -890,18 +899,18 @@
       g.textAlign = 'left'; g.textBaseline = 'middle';
       for (var q = 0; q < rows; q++) {
         var yy = top + q * (ts + gap) + ts / 2, xx = (CARD_W + gw) / 2 + gap * 2;
-        g.fillStyle = S.hc ? '#FF9F1C' : '#2EE9C2'; g.font = '700 ' + Math.round(ts * .5) + 'px ' + H; g.fillText(String(d.counts[q].exact), xx, yy);
-        g.fillStyle = S.hc ? '#3FA7FF' : '#FFC44D'; g.fillText('· ' + d.counts[q].near, xx + ts * .45, yy);
+        g.fillStyle = S.hc ? '#FF9F1C' : CP.ok; g.font = '700 ' + Math.round(ts * .5) + 'px ' + H; g.fillText(String(d.counts[q].exact), xx, yy);
+        g.fillStyle = S.hc ? '#3FA7FF' : CP.mid; g.fillText('· ' + d.counts[q].near, xx + ts * .45, yy);
       }
       g.textBaseline = 'alphabetic';
     }
     // alt bilgi
-    g.textAlign = 'center'; g.fillStyle = 'rgba(243,247,246,.6)'; g.font = '500 36px ' + H; g.fillText('Sen de çöz', CARD_W / 2, 1245);
+    g.textAlign = 'center'; g.fillStyle = 'rgba(' + CP.t + ',.6)'; g.font = '500 36px ' + H; g.fillText('Sen de çöz', CARD_W / 2, 1245);
     g.fillStyle = accent; g.font = '700 38px ' + H; g.fillText(SITE_URL.replace(/^https?:\/\//, '').replace(/\/$/, ''), CARD_W / 2, 1292);
     return cv;
   }
   var cardCache = { key: '', blob: null, promise: null };
-  function cardKey(ctx) { var rec = gameRec(ctx); return [ctx.mode, ctx.iso || 'mini', rec && rec.status, rec && ((rec.guesses || rec.tries || []).length), S.hc ? 1 : 0].join('|'); }
+  function cardKey(ctx) { var rec = gameRec(ctx); return [ctx.mode, ctx.iso || 'mini', rec && rec.status, rec && ((rec.guesses || rec.tries || []).length), S.hc ? 1 : 0, themeNow()].join('|'); }
   function cardReady() { // yazı tipi yüklenmeden çizme
     var f = Promise.resolve(); try { f = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('700 40px Outfit'), new Promise(function (r) { setTimeout(r, 1200); })]) : Promise.resolve(); } catch (e) { /* yoksay */ }
     return Promise.all([f, loadCardLogo()]);
@@ -1001,8 +1010,19 @@
     return '<div class="topbar">' + left + '<h1>' + title + '</h1>' + right + '</div>';
   }
 
-  function installSteps() {
+  function installSteps(short) {
     var ios = ui.platform === 'ios';
+    if (short) { // v2.1.0: ilk açılışta kısa yönerge (ayrıntılısı Ayarlar → Ana ekrana ekleme yönergesi)
+      var tb = '<div class="tabs" role="tablist"><button class="' + (ios ? 'on' : '') + '" data-a="plat" data-v="ios" role="tab" aria-selected="' + ios + '">iPhone (iOS)</button><button class="' + (!ios ? 'on' : '') + '" data-a="plat" data-v="android" role="tab" aria-selected="' + !ios + '">Android</button></div>';
+      if (ios) return tb + '<ol class="steps">' +
+        '<li><span><b>Safari</b>’de aç. (WhatsApp’tan geldiysen “Safari’de aç”.)</span></li>' +
+        '<li><span><b>Paylaş</b> <span class="ico-inline">' + ICON.share + '</span> → <b>Ana Ekrana Ekle</b> → <b>Ekle</b>.</span></li>' +
+        '<li><span>Hep ana ekrandaki <b>' + APP + '</b> simgesinden oyna.</span></li></ol>';
+      return tb + (deferredInstall ? '<button class="btn mt8" data-a="installNow" style="margin-bottom:12px">Oyunu yükle</button>' : '') + '<ol class="steps">' +
+        '<li><span><b>Chrome</b>’da aç. (WhatsApp’tan geldiysen “Chrome’da aç”.)</span></li>' +
+        '<li><span><b>⋮</b> menü → <b>Ana ekrana ekle</b> ya da <b>Uygulamayı yükle</b>.</span></li>' +
+        '<li><span>Hep ana ekrandaki <b>' + APP + '</b> simgesinden oyna.</span></li></ol>';
+    }
     var html = '<div class="tabs" role="tablist"><button class="' + (ios ? 'on' : '') + '" data-a="plat" data-v="ios" role="tab" aria-selected="' + ios + '">iPhone (iOS)</button><button class="' + (!ios ? 'on' : '') + '" data-a="plat" data-v="android" role="tab" aria-selected="' + !ios + '">Android</button></div>';
     if (ios) {
       html += '<ol class="steps">' +
@@ -1027,10 +1047,10 @@
 
   function screenGate() {
     return '<div class="screen">' + topbar('Hoş geldin') + '<div class="scroll tut">' +
-      '<div class="center" style="margin:6px 0 14px">' + LOGO.replace('class="logo"', 'class="logo" style="width:72px;height:72px;margin:0 auto"') + '</div>' +
+      '<div class="center" style="margin:6px 0 14px">' + LOGO.replace('class="logo"', 'class="logo" style="width:56px;height:56px;margin:0 auto"') + '</div>' +
       '<h2 class="center">Önce ana ekrana ekle</h2>' +
       '<p class="center">' + 'Serin kaybolmasın diye oyunu <b style="color:var(--text)">ana ekrandan</b> aç. Bir dakikanı alır.</p>' +
-      installSteps() +
+      installSteps(true) +
       '<p class="small dim center mt12">Bilgisayardaysan da alttaki düğmeyle devam edebilirsin.</p>' +
       '</div><div class="dock"><button class="btn" data-a="ackAdded">Ekledim, devam et</button></div></div>';
   }
@@ -1131,7 +1151,7 @@
 
   function keysHTML(spec, rec, disabled) {
     var cols = spec.symbols >= 9 ? 5 : spec.symbols === 8 ? 4 : spec.symbols;
-    var html = '<div class="keys' + (ui.noteMode ? ' notemode' : '') + '" style="grid-template-columns:repeat(' + cols + ',1fr)">';
+    var html = '<div class="keys c' + cols + (ui.noteMode ? ' notemode' : '') + '" style="grid-template-columns:repeat(' + cols + ',1fr)">';
     var order = VIEW && VIEW.order && VIEW.order.length === spec.symbols ? VIEW.order : null;
     if (!order) { order = []; for (var j = 0; j < spec.symbols; j++) order.push(j); }
     for (var oi = 0; oi < order.length; oi++) {
@@ -1437,6 +1457,9 @@
 
   function screenSettings() {
     return '<div class="screen">' + topbar('Ayarlar', { back: 'home' }) + '<div class="scroll">' +
+      '<div class="kicker" style="margin:2px 4px 8px">Görünüm</div>' +
+      '<div class="seg4" role="radiogroup" aria-label="Görünüm">' + THEMES.map(function (t) { var on = (S.theme || 'normal') === t[0]; return '<button role="radio" data-a="setTheme" data-v="' + t[0] + '" aria-checked="' + on + '" aria-pressed="' + on + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="small dim" style="margin:8px 4px 16px">' + (S.theme === 'system' ? 'Şu an: ' + (themeNow() === 'night' ? 'Gece' : 'Normal') + ' (telefonun ayarına göre).' : 'Telefonla aynı: telefon koyu moddaysa Gece, değilse Normal.') + '</p>' +
       '<div class="card" style="padding:4px 16px">' +
       '<button class="set-row" style="width:100%;text-align:left" data-a="toggleSound" role="switch" aria-checked="' + S.sound + '"><span>Ses<small>Doğru ve yanlış tahmin sesleri</small></span><span class="switch' + (S.sound ? ' on' : '') + '"></span></button>' +
       '<button class="set-row" style="width:100%;text-align:left" data-a="toggleHaptics" role="switch" aria-checked="' + S.haptics + '"><span>Titreşim<small>' + (navigator.vibrate ? 'Sonuçlarda hafif titreşim' : 'Bu cihaz titreşimi desteklemiyor') + '</small></span><span class="switch' + (S.haptics ? ' on' : '') + '"></span></button>' +
@@ -1452,10 +1475,29 @@
       '</div></div>';
   }
 
+
+  /* v2.1.0: Görünüm (seçenek yapısı Vamoose'taki gibi, renkler KomboLock'un): normal · night (Gece) · siyah · system (Telefonla aynı: koyu → Gece, asla Siyah) */
+  var THEMES = [['normal', 'Normal'], ['night', 'Gece'], ['siyah', 'Siyah'], ['system', 'Telefonla aynı']];
+  var THEME_META = { normal: '#070B0C', night: '#1A1214', siyah: '#000000' };
+  function themeNow() {
+    var t = S.theme;
+    if (t === 'siyah') return 'siyah';
+    var dark = false; try { dark = matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { /* yoksay */ }
+    return t === 'night' || (t === 'system' && dark) ? 'night' : 'normal';
+  }
+  function applyTheme() {
+    var now = themeNow(), root = document.documentElement;
+    if (root.dataset.theme !== now) root.dataset.theme = now;
+    var m = document.querySelector('meta[name="theme-color"]'); if (m && m.content !== THEME_META[now]) m.content = THEME_META[now];
+  }
+  try { var themeMQ = matchMedia('(prefers-color-scheme: dark)'), onThemeMQ = function () { if (S.theme === 'system') applyTheme(); };
+    if (themeMQ.addEventListener) themeMQ.addEventListener('change', onThemeMQ); else if (themeMQ.addListener) themeMQ.addListener(onThemeMQ); } catch (e) { /* yoksay */ }
+
   /* ---------- Çizim ---------- */
   var app;
   function render() {
     if (!app) return;
+    applyTheme();
     document.body.classList.toggle('hc', !!S.hc);
     VIEW = null;
     if ((route.name === 'game' || route.name === 'result') && route.ctx) setView(route.ctx, specFor(route.ctx));
@@ -1483,12 +1525,13 @@
     var bw = $('#bw'), board = $('#board'); if (!bw || !board) return;
     var rows = +bw.dataset.rows, slots = +bw.dataset.slots, extra = +(bw.dataset.extra || 0);
     var other = 0; Array.prototype.forEach.call(bw.children, function (ch) { if (ch !== board) other += ch.offsetHeight; });
-    var H = bw.clientHeight - other - extra - 10, W = bw.clientWidth - 28 - (route.ctx && route.ctx.mode === 'tersine' ? 52 : 0);
-    var t = Math.floor(Math.min(64, (W - (slots - 1) * 8) / slots, (H - (rows - 1) * 8) / rows));
+    var H = bw.clientHeight - other - extra - 10, W = bw.clientWidth - 28 - (route.ctx && route.ctx.mode === 'tersine' ? 52 : 0) - (route.ctx && route.ctx.mode === 'usta' ? 96 : 0); // v2.1.0: Usta sayı sütunu da sığsın
+    var t = Math.floor(Math.min(innerWidth >= 700 ? 76 : 64, (W - (slots - 1) * 8) / slots, (H - (rows - 1) * 8) / rows));
     t = Math.max(30, t);
     board.style.setProperty('--tile', t + 'px');
     // Ölçüm yaklaşık; taşma kalırsa karoları sığana dek küçült.
     while (t > 30 && bw.scrollHeight > bw.clientHeight + 1) { t -= 2; board.style.setProperty('--tile', t + 'px'); }
+    while (t > 30 && board.getBoundingClientRect().right > bw.getBoundingClientRect().right - 4) { t -= 2; board.style.setProperty('--tile', t + 'px'); } // yatay taşma kalmasın
   }
 
   /* ---------- Eylemler ---------- */
@@ -1650,6 +1693,7 @@
       case 'copyShare': doShare(route.ctx, true); break;
       case 'report': copyText(buildReport()).then(function (ok) { if (ok) toast('Rapor kopyalandı'); else showTextModal('Rapor', buildReport(), null); }); break;
       case 'toggleHC': S.hc = !S.hc; save(); render(); break;
+      case 'setTheme': if (THEME_META[el.dataset.v] || el.dataset.v === 'system') { S.theme = el.dataset.v; save(); render(); } break;
       case 'toggleSound': S.sound = !S.sound; save(); render(); if (S.sound) Sfx.play('ok'); break;
       case 'toggleHaptics': S.haptics = !S.haptics; save(); render(); if (S.haptics) buzz('ok'); break;
       case 'saveCard': saveCard(route.ctx); break;
@@ -1703,7 +1747,7 @@
       // Başka bir örnek (sekme / uygulama) kaydı değiştirdi: onun oyunlarını buraya al, ekranı tazele.
       if (e.key !== STORE_KEY || !e.newValue) return;
       var o = parseState(e.newValue); if (!o) return;
-      var hcChanged = o.hc !== S.hc; S.hc = !!o.hc; S.sound = o.sound !== false; S.haptics = o.haptics !== false;
+      var hcChanged = o.hc !== S.hc || (o.theme || 'normal') !== (S.theme || 'normal'); S.hc = !!o.hc; S.theme = o.theme || 'normal'; S.sound = o.sound !== false; S.haptics = o.haptics !== false;
       if (mergeFrom(o) || hcChanged) render();
     });
     document.addEventListener('visibilitychange', function () {

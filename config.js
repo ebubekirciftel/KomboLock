@@ -8,7 +8,7 @@
 self.KOD_CONFIG = {
   startDate: '2026-11-30',
   appName: 'KomboLock',
-  version: '2.0.0',
+  version: '2.1.1',
   shareUrl: 'https://ebubekirciftel.github.io/KomboLock/',
   privacyUrl: ''
 };
