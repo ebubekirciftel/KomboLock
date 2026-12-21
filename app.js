@@ -166,7 +166,7 @@
   }
   var aboutOpen = false, aboutOpening = false;
   /* Yakında listesi değişince bu sayıyı artır; oyuncu ipucunu bir kez daha görür. */
-  var YAKINDA_REV = 1;
+  var YAKINDA_REV = 2; // v2.2.0: Yakında listesi güncellendi
   function yakindaUnseen() { return (S.lastSeenYakinda || 0) !== YAKINDA_REV; }
   function markYakindaSeen() {
     if ((S.lastSeenYakinda || 0) === YAKINDA_REV) return;
@@ -187,7 +187,6 @@
       '<ul class="about-list">' +
       '<li>Yeni günlük modlar<small>Zamanlı ve Uzun Kod sırada</small></li>' +
       '<li>Pratik modu<small>Günlük kodlar bitince istediğin kadar oyna</small></li>' +
-      '<li>Arkadaşlarla oda<small>Aynı bulmacayı birlikte çözün, sonuçları karşılaştırın</small></li>' +
       '</ul>' +
       '<button class="share-app" data-a="shareApp" type="button">' + ICON.share.replace(/#F3F7F6/g, '#2EE9C2') + ' Oyunu arkadaşına gönder</button>' +
       '<p class="about-privacy">Kayıt yalnızca bu cihazda tutulur. Hesap, reklam ve takip yoktur.</p>' +
@@ -470,6 +469,100 @@
     var clues = guesses.map(function (g) { return { guess: g, marks: C.feedback(spec.secret, g) }; });
     return C.consistent(allCodes(spec.slots, spec.symbols), clues).length;
   }
+
+  /* ---------- v2.2.0: Tersine denetim yardımcıları ---------- */
+  var tersineInfoCache = {};
+  function codeId(c) { var v = 0; for (var i = 0; i < c.length; i++) v = v * 10 + c[i]; return v; }
+  /** Tersine bulmacasının adayları, ayırıcı sayısı ve bir garantili 1. hamle ayırıcısı (önbellekli). */
+  function tersineInfo(ctx, spec) {
+    var k = (spec.legacy ? 'L' : 'N') + ctx.idx;
+    if (tersineInfoCache[k]) return tersineInfoCache[k];
+    var cands = C.consistent(allCodes(spec.slots, spec.symbols), spec.clues), n = cands.length;
+    var info = { candidates: cands, count: n, splitters: 0, splitter: null, density: 0 };
+    if (n >= 2) {
+      var all = allCodes(spec.slots, spec.symbols), inC = {}, first = null, firstOut = null, cnt = 0;
+      cands.forEach(function (c) { inC[codeId(c)] = 1; });
+      for (var g = 0; g < all.length; g++) {
+        var seen = {}, ok = true;
+        for (var j = 0; j < n; j++) { var fk = C.fbKey(C.feedback(cands[j], all[g])); if (seen[fk]) { ok = false; break; } seen[fk] = 1; }
+        if (!ok) continue;
+        cnt++;
+        if (first == null) first = all[g];
+        if (firstOut == null && !inC[codeId(all[g])]) firstOut = all[g];
+      }
+      info.splitters = cnt; info.density = cnt / all.length;
+      info.splitter = firstOut || first;
+    }
+    info.badgeEligible = n >= 2 && info.splitters > 0 && info.density < 0.02;
+    return (tersineInfoCache[k] = info);
+  }
+  function isSplitterGuess(cands, guess) {
+    if (cands.length < 2) return false;
+    var seen = {};
+    for (var j = 0; j < cands.length; j++) { var fk = C.fbKey(C.feedback(cands[j], guess)); if (seen[fk]) return false; seen[fk] = 1; }
+    return true;
+  }
+  function tersineBadge(ctx, spec, rec) {
+    if (ctx.mode !== 'tersine' || spec.legacy || !rec || !rec.tries || !rec.tries.length) return false;
+    var info = tersineInfo(ctx, spec);
+    return info.badgeEligible && isSplitterGuess(info.candidates, rec.tries[0].code);
+  }
+  function miniTiles(code) { return '<span class="mini-tiles">' + code.map(function (x) { return tile(x, null); }).join('') + '</span>'; }
+  function fmtN(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+  /* ---------- v2.2.0: Klasik hamle analizi ---------- */
+  var KLASIK_OPEN = { code: [0, 1, 2, 3], worst: 1296, expected: 526 }; // tüm uzayda hesaplanmış 1. hamle optimumu
+  function fbId(secret, guess) { var m = C.feedback(secret, guess); return m[0] * 27 + m[1] * 9 + m[2] * 3 + m[3]; }
+  /** Hızlı tarama: adaylar + küçük sonda kümesi içinden, kalan adayları en iyi bölen hamle. */
+  function fastBestGuess(cands, played) {
+    var probes = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 0, 1], [2, 3, 4, 5], [6, 7, 8, 9], [9, 8, 7, 6], [5, 4, 3, 2], [1, 0, 9, 8], [0, 0, 1, 1], [2, 2, 3, 3], [4, 4, 5, 5], [6, 6, 7, 7], [8, 8, 9, 9]];
+    var pool = [], seen = {};
+    cands.concat(probes).forEach(function (g) { var id = codeId(g); if (!seen[id] && played.indexOf(id) < 0) { seen[id] = 1; pool.push(g); } });
+    var scoreSet = cands;
+    if (pool.length * cands.length > 600000) {
+      scoreSet = []; var step = cands.length / 600; for (var q = 0; q < 600; q++) scoreSet.push(cands[Math.floor(q * step)]);
+    }
+    var best = null, cnt = new Int32Array(81);
+    for (var p = 0; p < pool.length; p++) {
+      cnt.fill(0); var g = pool[p];
+      for (var c = 0; c < scoreSet.length; c++) cnt[fbId(scoreSet[c], g)]++;
+      var worst = 0, sq = 0; for (var k = 0; k < 81; k++) { if (cnt[k] > worst) worst = cnt[k]; sq += cnt[k] * cnt[k]; }
+      var inC = cands.indexOf(g) >= 0 ? 0 : 1;
+      if (!best || worst < best.worst || (worst === best.worst && (sq < best.sq || (sq === best.sq && inC < best.inC)))) best = { code: g, worst: worst, sq: sq, inC: inC };
+    }
+    return best;
+  }
+  function klasikAnalysisHTML(spec, rec) {
+    var all = allCodes(spec.slots, spec.symbols), rows = '', cur = all, played = [];
+    for (var i = 0; i < rec.guesses.length; i++) {
+      var g = rec.guesses[i], before = cur.length;
+      var mk = C.fbKey(C.feedback(spec.secret, g));
+      var wonHere = mk === '2222';
+      var after = wonHere ? 1 : cur.filter(function (c) { return C.fbKey(C.feedback(c, g)) === mk; }).length;
+      var ref;
+      if (i === 0) {
+        var om = C.fbKey(C.feedback(spec.secret, KLASIK_OPEN.code));
+        var oAfter = all.filter(function (c) { return C.fbKey(C.feedback(c, KLASIK_OPEN.code)) === om; }).length;
+        ref = '<div class="ha-ref"><span class="ha-tag">1. hamle optimumu</span>' + miniTiles(KLASIK_OPEN.code) +
+          '<span>bu kodda ' + fmtN(oAfter) + ' bırakırdı · en kötü durumda ' + fmtN(KLASIK_OPEN.worst) + ', ortalama ' + fmtN(KLASIK_OPEN.expected) + ' kalır</span>' +
+          (after <= oAfter ? '<span class="ha-good">Optimum düzeyde ✓</span>' : '') + '</div>';
+      } else if (before <= 1) {
+        ref = '<div class="ha-ref"><span>Kod zaten tek seçenekti.</span></div>';
+      } else {
+        var b = fastBestGuess(cur, played);
+        var bm = C.fbKey(C.feedback(spec.secret, b.code));
+        var bAfter = cur.filter(function (c) { return C.fbKey(C.feedback(c, b.code)) === bm; }).length;
+        ref = '<div class="ha-ref"><span class="ha-tag alt">Güçlü alternatif (hızlı tarama)</span>' + miniTiles(b.code) +
+          '<span>bu kodda ' + fmtN(bAfter) + ' bırakırdı</span>' + (after <= bAfter ? '<span class="ha-good">Bu kadar iyi ✓</span>' : '') + '</div>';
+      }
+      rows += '<div class="ha-row"><div class="ha-top"><span class="ha-n">' + (i + 1) + '.</span>' + miniTiles(g) +
+        '<span class="ha-rem">' + fmtN(before) + ' → <b>' + fmtN(after) + '</b></span></div>' + ref + '</div>';
+      played.push(codeId(g));
+      cur = cur.filter(function (c) { return C.fbKey(C.feedback(c, g)) === mk; });
+    }
+    return '<details class="ha mt16" id="hamleAnalizi"><summary>Hamle Analizi<span class="ha-sub">kalan olasılık: önce → sonra</span></summary><div class="ha-body">' + rows +
+      '<p class="ha-note">Başlangıçta ' + fmtN(all.length) + ' olası kod vardı. 1. hamle tüm açılışlar arasından hesaplanmış optimumla karşılaştırılır. Sonraki hamlelerde karşılaştırma, kalan adaylar ve küçük bir deneme kümesi üzerinde yapılan hızlı taramadır; mutlak en iyi hamle değildir.</p></div></details>';
+  }
   /** Bir oyunun kaydı (yoksa oluşturur). ctx: {mode, iso, idx} */
   function gameRec(ctx, create) {
     if (ctx.mode === 'mini' && ctx.legacy) { if (!S.mini && create) S.mini = { guesses: [], status: 'playing', notes: {}, lg: 1 }; return S.mini; }
@@ -645,6 +738,7 @@
     lines.push(head);
     if (ctx.mode === 'tersine') {
       lines.push(rec.status === 'won' ? 'Çözüldü ' + rec.tries.length + '. denemede' : 'Çözülemedi');
+      if (!spec.legacy && tersineBadge(ctx, spec, rec)) lines.push('Garantili hamle ✓');
       if (spec.legacy) lines.push(rec.tries.map(function (tr) { return sameCode(tr.code, spec.solution) ? (S.hc ? '🟧' : '🟩') : '🟥'; }).join(''));
       else rec.tries.forEach(function (tr) { lines.push(C.feedback(spec.solution, tr.code).map(sq).join('')); });
     } else if (ctx.mode === 'usta') {
@@ -1165,9 +1259,11 @@
   function dockHTML(spec, rec, finished, submitLabel) {
     if (finished) return '<div class="dock"><button class="btn" data-a="toResult">Sonucu gör</button></div>';
     var full = ui.current.filter(function (x) { return x != null; }).length === spec.slots;
-    var nb = ui.noteMode ? '<div class="notebar"><span><b>Not modu:</b> sembole dokun → yok ✕ → kesin ✓ → olabilir</span></div>' : '';
+    var ustaNote = route.ctx && route.ctx.mode === 'usta';
+    var nb = ui.noteMode ? '<div class="notebar"><span><b>Not modu:</b> sembole dokun → ' + (ustaNote ? 'elendi ✕ → kesin var ✓ → normal' : 'yok ✕ → kesin ✓ → olabilir') + '</span>' +
+      (ustaNote ? '<button type="button" class="note-clear" data-a="noteClear">Temizle</button>' : '') + '</div>' : '';
     return '<div class="dock">' + nb + keysHTML(spec, rec, false) +
-      '<div class="actions"><button class="btn secondary note-btn' + (ui.noteMode ? ' on' : '') + '" data-a="noteMode" aria-pressed="' + ui.noteMode + '">' + ICON.pencil + ' Not</button>' +
+      '<div class="actions"><button class="btn secondary note-btn' + (ui.noteMode ? ' on' : '') + '" data-a="noteMode" aria-pressed="' + ui.noteMode + '">' + ICON.pencil + (route.ctx && route.ctx.mode === 'usta' ? ' Not modu' : ' Not') + '</button>' +
       '<button class="btn secondary" data-a="del" ' + (ui.current.some(function (x) { return x != null; }) ? '' : 'disabled') + '>Sil</button>' +
       '<button class="btn" data-a="submit" ' + (full ? '' : 'disabled') + '>' + submitLabel + '</button></div></div>';
   }
@@ -1251,7 +1347,7 @@
     }
     return '<div class="screen">' + topbar('Tersine ' + plateHTML(ctx.idx + 1), { back: 'home', right: right }) +
       '<div class="game-body"><div class="legend"><span><i class="l2"></i>doğru yer</span><span><i class="l1"></i>yanlış yer</span><span><i class="l0"></i>yok</span></div>' +
-      '<div class="board-wrap" id="bw" data-rows="' + (spec.clues.length + spec.maxTries) + '" data-extra="44" data-slots="' + spec.slots + '"><div class="clue-head">Bu 3 ipucuna uyan kodu bul. İpuçlarında bazı semboller hiç denenmemiş; uyan <b>birden fazla</b> kod olabilir. <b>' + spec.maxTries + ' deneme</b> hakkın var, yanlış denemen Klasik gibi işaretlenir.</div>' +
+      '<div class="board-wrap" id="bw" data-rows="' + (spec.clues.length + spec.maxTries) + '" data-extra="44" data-slots="' + spec.slots + '"><div class="clue-head">Bu ' + spec.clues.length + ' ipucuna uyan kodu bul. <b>' + spec.maxTries + ' deneme</b> hakkın var, yanlış denemen Klasik gibi işaretlenir. Zor günlerde 1. hakkını adayları elemek için kullanabilirsin.</div>' +
       '<div class="board tboard" id="board"><div class="tlabel">İpuçları</div>' + clues + '<div class="tlabel">Denemelerin</div>' + tries + '</div>' +
       '<div class="msg ' + ui.msgType + '" aria-live="polite">' + ui.msg + '</div></div>' +
       dockHTML(spec, rec, finished, 'Dene') + '</div></div>';
@@ -1302,11 +1398,20 @@
       '<div class="result-title h">' + title + '</div><div class="result-sub">' + sub + '</div>' +
       '<div class="code-reveal">' + secret.map(function (s) { return tile(s, null); }).join('') + '</div>' +
       '<div class="code-label">' + (ctx.mode === 'mini' ? 'Mini kodu' : 'Günün kodu') + '</div>';
+    if (ctx.mode === 'tersine' && !spec.legacy) {
+      var tinfo = tersineInfo(ctx, spec);
+      if (tersineBadge(ctx, spec, rec)) html += '<div class="gbadge" id="garantiliRozet">Garantili hamle ✓</div>';
+      if (!won && tinfo.count >= 2 && tinfo.splitter) {
+        html += '<div class="explain gmove" id="garantiliHamle"><b>Garantili hamle:</b> ' + miniTiles(tinfo.splitter) +
+          '<span>1. hakta bu hamle 2. hakta çözümü garantilerdi. Bu gün ipuçlarına uyan ' + tinfo.count + ' kod vardı.</span></div>';
+      }
+    }
+    if (ctx.mode === 'klasik' && !spec.legacy && rec.guesses.length) html += klasikAnalysisHTML(spec, rec);
     if (!won && ctx.mode !== 'tersine') {
       html += '<div class="explain center" id="remaining"><b>Son hamlede ' + rec.remaining + ' olasılık kalmıştı.</b>' + (rec.remaining === 1 ? ' Kod artık tek seçenekti; bir hak daha olsa bulurdun.' : '') + '</div>';
     }
     if (ctx.mode === 'mini') {
-      html += '<div class="explain"><b>Isınma bitti.</b> Günün oyunları seni bekliyor: <b>Klasik</b> (10 sembol, 6 hak), <b>Tersine</b> (3 ipucu, 2 deneme) ve <b>Usta</b> (sayılı ipucu, 8 hak). Hepsi her gün yenilenir.</div>' +
+      html += '<div class="explain"><b>Isınma bitti.</b> Günün oyunları seni bekliyor: <b>Klasik</b> (10 sembol, 6 hak), <b>Tersine</b> (ipuçları, 2 deneme) ve <b>Usta</b> (sayılı ipucu, 8 hak). Hepsi her gün yenilenir.</div>' +
         '<button class="btn mt16" data-a="home">Günün oyunlarına geç</button>' +
         '<div id="cardPreview" class="card-prev mt16"></div>' +
         '<button class="btn mt12" data-a="share">' + ICON.share.replace(/#F3F7F6/g, '#04221B') + ' Paylaş</button>' +
@@ -1334,7 +1439,7 @@
     var lg = !!spec.legacy;
     var desc = mode === 'klasik' ? (lg ? 'Eski kural · 8 sembol, 6 hak' : '10 sembolden 4’lü kodu 6 hakta bul')
       : mode === 'usta' ? 'Sayılı ipucu: kaç doğru yerde, kaç yanlış yerde · 8 hak'
-      : (lg ? 'Eski kural · 4 ipucuna uyan tek kodu bul' : '3 ipucuna uyan kodu bul · 2 deneme');
+      : (lg ? 'Eski kural · 4 ipucuna uyan tek kodu bul' : 'İpuçlarına uyan kodu bul · 2 deneme');
     var tries = mode === 'tersine';
     var used = rec ? ((tries ? rec.tries : rec.guesses) || []).length : 0;
     var max = tries ? spec.maxTries : spec.maxGuesses;
@@ -1393,7 +1498,7 @@
       '<div class="li">' + tile(1, 0) + '<div><b>Soluk:</b> kodda yok ya da o kadar tane yok.</div></div></div>' +
       '<div class="explain"><b>Renk körü dostu:</b> Her işaretin köşesinde şekil de var: <b>✓</b> doğru yer, <b>↔</b> yanlış yer, <b>✕</b> yok. Ayarlar’dan yüksek kontrast renklerini de açabilirsin.</div>' +
       '<div class="explain"><b>Tekrarlı semboller:</b> Önce doğru yerdekiler sayılır. Sonra soldan sağa, kodda kalan kopya sayısı kadar sembol sarı olur; fazlası soluk kalır.</div>' +
-      '<p class="mt16"><b style="color:var(--text)">Tersine:</b> Oyun sana 3 hazır ipucu ve işaretlerini verir (10 sembol, 4’lü kod). İpuçlarında bazı semboller hiç denenmemiştir, bu yüzden ipuçlarına uyan <b style="color:var(--text)">birden fazla</b> kod olabilir. Doğru kodu <b style="color:var(--text)">2 denemede</b> bul. Yanlış denemen Klasik gibi işaretlenir: her sembolün köşesinde doğru yer, yanlış yer ya da yok işareti çıkar. Bu işaretlere bakarak kalan denemeni seç.</p>' +
+      '<p class="mt16"><b style="color:var(--text)">Tersine:</b> Oyun sana hazır ipuçları ve işaretlerini verir (10 sembol, 4’lü kod). Kolay ve orta günlerde ipuçlarına uyan <b style="color:var(--text)">tek</b> kod vardır; zor günlerde uyan birkaç kod kalabilir. Zor günlerde 1. hakkını adayları elemek için kullanabilirsin. Doğru kodu <b style="color:var(--text)">2 denemede</b> bul. Yanlış denemen Klasik gibi işaretlenir: her sembolün köşesinde doğru yer, yanlış yer ya da yok işareti çıkar. Bu işaretlere bakarak kalan denemeni seç.</p>' +
       '<p class="mt16"><b style="color:var(--text)">Usta:</b> 8 sembolden oluşan 4’lü gizli kodu 8 tahminde bul. Semboller tekrar edebilir. Usta’da işaretler sembollerin üstünde değil, satırın sağında <b style="color:var(--text)">iki sayı</b> olarak verilir: <b style="color:var(--text)">ilk sayı</b> kaç sembolün doğru yerde olduğunu, <b style="color:var(--text)">ikinci sayı</b> kaç sembolün kodda olup yanlış yerde olduğunu söyler. Hangi sembolün doğru olduğunu söylemez; bunu tahminlerini karşılaştırarak sen bulursun.</p>' +
       '<p class="mt16"><b style="color:var(--text)">Mini:</b> Isınma oyunu. 7 sembolden oluşan 3’lü kodu 5 tahminde bul. Her gün yeni bir Mini kodu gelir; ana sayfadaki <b style="color:var(--text)">Mini · tekrar oyna</b> düğmesi her zaman görünür.</p>' +
       '<p class="mt16"><b style="color:var(--text)">✎ Not aracı:</b> Not’a dokun, sonra sembollere bas: olabilir → yok ✕ → kesin ✓. Sadece senin için bir hatırlatmadır.</p>' +
@@ -1526,7 +1631,7 @@
     var rows = +bw.dataset.rows, slots = +bw.dataset.slots, extra = +(bw.dataset.extra || 0);
     var other = 0; Array.prototype.forEach.call(bw.children, function (ch) { if (ch !== board) other += ch.offsetHeight; });
     var H = bw.clientHeight - other - extra - 10, W = bw.clientWidth - 28 - (route.ctx && route.ctx.mode === 'tersine' ? 52 : 0) - (route.ctx && route.ctx.mode === 'usta' ? 96 : 0); // v2.1.0: Usta sayı sütunu da sığsın
-    var t = Math.floor(Math.min(innerWidth >= 700 ? 76 : 64, (W - (slots - 1) * 8) / slots, (H - (rows - 1) * 8) / rows));
+    var t = Math.floor(Math.min(innerWidth >= 700 ? 100 : 64, (W - (slots - 1) * 8) / slots, (H - (rows - 1) * 8) / rows));
     t = Math.max(30, t);
     board.style.setProperty('--tile', t + 'px');
     // Ölçüm yaklaşık; taşma kalırsa karoları sığana dek küçült.
@@ -1678,6 +1783,7 @@
       case 'del': delSymbol(); break;
       case 'submit': submit(); break;
       case 'noteMode': ui.noteMode = !ui.noteMode; render(); break;
+      case 'noteClear': { var nrec = route.ctx && gameRec(route.ctx, true); if (nrec) { nrec.notes = {}; save(); } render(); break; }
       case 'hideHint': S.seenNoteHint = true; save(); render(); break;
       case 'hidePlayHint': S.seenPlayHint = true; save(); render(); break;
       case 'stats': go('stats'); break;

@@ -630,3 +630,48 @@ html[data-theme="night"] .wordmark, html[data-theme="night"] .logo, html[data-th
   .dock { width: 100%; max-width: 560px; margin: 0 auto; }
   .keys { gap: 9px; }
 }
+
+/* v2.2.0 tablet: tahta ve tuşlar tablette daha büyük, telefon (700 px altı) değişmez */
+@media (min-width: 700px) {
+  #app { max-width: 680px; }
+  :root { --key: 66px; }
+  .key .sym { width: 34px; height: 34px; }
+  .dock { max-width: 640px; }
+  .keys { gap: 10px; }
+}
+
+/* v2.2.0: küçük sembol dizisi (garantili hamle, hamle analizi) */
+.mini-tiles { display: inline-flex; gap: 4px; vertical-align: middle; margin: 0 6px; }
+.mini-tiles .tile { --tile: 30px; }
+.mini-tiles .sym { width: 62%; height: 62%; }
+/* v2.2.0: Tersine garantili hamle ve rozet */
+.gmove { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 4px; text-align: center; }
+.gmove > span:last-child { flex-basis: 100%; }
+.gbadge { display: table; margin: 12px auto 0; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 14px;
+  color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-line, rgba(46,233,194,.45)); }
+/* v2.2.0: Klasik hamle analizi */
+.ha { border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.ha summary { cursor: pointer; list-style: none; padding: 12px 14px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ha summary::-webkit-details-marker { display: none; }
+.ha summary::after { content: "▾"; color: var(--accent); }
+.ha[open] summary::after { content: "▴"; }
+.ha .ha-sub { font-weight: 500; font-size: 12px; color: var(--text-muted); margin-left: auto; }
+.ha-body { padding: 0 12px 12px; }
+.ha-row { padding: 8px 0; border-top: 1px solid var(--line); }
+.ha-top { display: flex; align-items: center; gap: 4px; }
+.ha-n { width: 18px; font-weight: 700; color: var(--text-muted); }
+.ha-rem { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
+.ha-rem b { color: var(--text); }
+.ha-ref { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; padding-left: 22px; font-size: 12.5px; color: var(--text-muted); }
+.ha-tag { font-weight: 700; color: var(--accent); }
+.ha-tag.alt { color: var(--text); }
+.ha-good { color: var(--accent); font-weight: 700; }
+.ha-note { margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-dim, var(--text-muted)); }
+/* v2.2.0: Usta not modu Temizle */
+.note-clear { min-height: 26px; padding: 2px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--accent);
+  background: var(--accent-soft); border: 1px solid var(--accent-line, rgba(46,233,194,.45)); }
+/* v2.2.0 tablet Usta: 8 tuş tek sırada, kazanılan yükseklik tahtaya gider (8 satır sığsın diye karolar büyür) */
+@media (min-width: 700px) {
+  .keys.c4 { grid-template-columns: repeat(8, 1fr) !important; }
+  .keys.c4 .key { height: 60px; }
+}
